@@ -25,6 +25,9 @@ jobs:
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version-file: .nvmrc
+          # Its own cache would run the runner's Yarn 1 before Corepack is enabled, which refuses this
+          # project's packageManager; the cache step below does the job.
+          package-manager-cache: false
 
       - name: Enable Corepack (Yarn from packageManager)
         run: corepack enable
