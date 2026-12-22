@@ -9,10 +9,11 @@ uncertain is left for you to decide. A cleanup starts only when you confirm it, 
 can undo it.
 
 <p align="center">
-  <img src="docs/media/safe-to-remove.png" alt="The Safe to remove list in Mac Cleaner: two ticked caches with their sizes, and a panel on the right that explains why the npm cache is safe to remove, what happens afterwards and which documentation says so." width="100%">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/media/safe-dark.png">
+    <img src="docs/media/safe-light.png" alt="The Safe to remove list: six ticked caches such as npm, Yarn and Homebrew, 9.9 GB together. A panel on the right explains why the npm cache is safe to remove, what happens afterwards and which documentation says so." width="100%">
+  </picture>
 </p>
-
-(The screenshot shows a small test home folder, so the sizes are tiny.)
 
 > **Use at your own risk.** Mac Cleaner removes files. It checks every item again right before it
 > moves it and keeps a way back by default, but it comes with no warranty (see the
@@ -47,7 +48,38 @@ confirm a cleanup. To keep the app, run `yarn package` and drag `Mac Cleaner.app
   an app together with its data.
 - **System** and **Large folders**: what else takes space, to look at only.
 - **Trash or quarantine first**: removed items can be restored, and History shows what was done.
+  The exceptions are the caches of Docker, uv and pnpm: the tool deletes them itself, for good, so
+  they are never ticked for you and run one at a time.
 - **Never suggest this**: hide an item or a whole rule until you undo it in Settings.
+
+Nothing leaves your Mac: there is no account, no tracking and no network code in Mac Cleaner itself.
+
+### Needs review
+
+Mac Cleaner never ticks these for you. Each one says what you would give up.
+
+<p align="center">
+  <img src="docs/media/needs-review.png" alt="The Needs review list with nothing ticked: an old iPhone backup, Xcode build data, Gradle caches, node_modules of two old projects and two installers. The panel on the right warns that an old backup may be the only copy of some photos or messages." width="100%">
+</p>
+
+Before anything in this list moves, you tick its warning and then type `delete`.
+
+<p align="center">
+  <img src="docs/media/confirm.png" alt="The confirmation dialog, step 1 of 2, Check what you give up: two items, each with its warning and its own box to tick, and a Continue button that is off until you tick one." width="100%">
+</p>
+
+### Large folders
+
+See what takes space in your home folder, level by level. This view only measures; folders that a
+rule covers link to their item in the lists.
+
+<p align="center">
+  <img src="docs/media/large-folders.png" alt="Large folders: the home folder's subfolders sorted by size, from Library with 27.6 GB down to Downloads, each with a bar, its dates and how many items the rules found in it." width="100%">
+</p>
+
+The screenshots show a demo home folder with made-up files.
+
+### Status
 
 The project is young, and the version number says so. Every rule is listed in
 [docs/rules.md](docs/rules.md), with the evidence in
@@ -80,18 +112,8 @@ Mac Cleaner reaches its data folders there by their identity (macOS's `/.vol`), 
 without it, it refuses to write or read them rather than fall back to paths, so removal, restore
 and saving settings stop with a message (see [SECURITY.md](SECURITY.md)).
 
-```bash
-git clone https://github.com/andrei-pisklenov/mac-cleaner.git
-cd mac-cleaner
-corepack enable
-yarn install
-```
-
-Run it from source (with live reload):
-
-```bash
-yarn dev
-```
+Get the code and install its packages as in the [Quick start](#quick-start); `yarn dev` then runs the
+app from source with live reload.
 
 Build the app (`apps/desktop/release/mac-arm64/Mac Cleaner.app`, or `mac/` on Intel):
 
@@ -100,6 +122,16 @@ yarn package
 ```
 
 Then drag `Mac Cleaner.app` to `/Applications` if you want to keep it.
+
+To update, get the new code, build again and replace the app:
+
+```bash
+git pull && yarn install && yarn package
+```
+
+To uninstall, first restore anything you still want from the Quarantine page, then delete the app and
+the three data folders listed under [From the command line](#from-the-command-line). Deleting them
+deletes what is in quarantine too.
 
 ### Full Disk Access
 
@@ -136,58 +168,6 @@ When you test this yourself from Terminal, start the app with `open "…/Mac Cle
 running the binary inside it. Started directly, macOS checks Terminal's permission instead of the
 app's.
 
-## Development
-
-| Command | What it does |
-|---|---|
-| `yarn dev` | Run the app with live reload |
-| `yarn lint` / `yarn lint:fix` | ESLint, which also checks and fixes formatting (no Prettier) |
-| `yarn typecheck` | TypeScript in every workspace |
-| `yarn test` | Unit tests (Vitest) |
-| `yarn build` | Build main, preload and renderer into `apps/desktop/out` |
-| `yarn smoke` | Start the built app without a window or Dock icon, scan and remove on a temporary fake home through the UI bridge and check the results |
-| `yarn e2e` | End-to-end tests (Playwright): build the app, then click through scan, removal, Undo, the Needs review dialog, Quarantine, History, Settings, "Never suggest this", the list filters and Large folders in the hidden window, each test on its own temporary fake home. Local only: CI does not run it |
-| `yarn build`, then `node apps/desktop/scripts/smoke.mjs --screenshots <dir>` | Like `yarn smoke` (which builds first; this uses the last build), but scans your home folder (read only) and saves screenshots of the hidden window, light and dark |
-| `yarn scan` / `yarn scan --json` | Read-only scan from the command line (dry run); changes nothing |
-| `yarn package` | Build `Mac Cleaner.app` locally |
-| `yarn icon` | Render the app icon (`apps/desktop/build/icon.svg`) to `icon.png` and `icon.icns` |
-| `yarn check` | Lint, typecheck, test and build in one go |
-| `yarn rules-doc` | Write `docs/rules.md` from the rules (needed after changing a rule) |
-
-Dependencies are installed only when they are at least 7 days old (`npmMinimalAgeGate` in
-`.yarnrc.yml`), and install scripts run only for packages listed in `dependenciesMeta`.
-
-The layout of the repository, the stack and where Mac Cleaner keeps its own data on your Mac are
-in [docs/architecture.md](docs/architecture.md).
-
-### Security model of the app
-
-- The window runs sandboxed with context isolation and without Node. It can only call the
-  functions the preload script exposes, and the main process answers only its own page.
-- The built page has a strict Content Security Policy and cannot open windows or navigate away.
-- The packaged app has Electron's fuses set so that no other program can start it as plain Node
-  (`ELECTRON_RUN_AS_NODE`), with `NODE_OPTIONS` or with a debugger and borrow its Full Disk Access;
-  it loads only its own, integrity-checked `app.asar`. It is signed with the hardened runtime, so
-  macOS ignores `DYLD_*` variables and refuses debuggers; it has only the JIT entitlement V8 needs
-  and the one that lets a self-signed build load its own Electron framework.
-- Every file move and deletion lives in one guarded module (`packages/core/src/removal/`), which
-  checks each item again right before it moves. ESLint rejects `rm`, `unlink`, `rename` and similar
-  calls anywhere else, and `chmod`, `utimes`, `symlink` and similar calls outside tests; it allows
-  `child_process` only in the few files that start tools, listed in `eslint.config.js`. Writing a
-  file is not covered: the app and the CLI write their own settings, logs and plans. This is a
-  tripwire for mistakes, not a sandbox. The only other places allowed to move or delete are the
-  app's move to the Trash (`apps/desktop/src/main/trash.ts`) and the build scripts and tests, which
-  touch only temporary folders they made, each with a comment that says why. The window sends item IDs, or for Remove app the `~` paths of the ticked data
-  folders, and the main process looks each one up in its own scan: nothing the window sends is
-  used as a path.
-- Accepted risk: to measure and clean developer caches, a scan runs your own developer tools
-  (`docker`, `pnpm`, `uv`, `simctl`, and `brew` when you remove an app installed as a Homebrew
-  cask). Some of them are found in folders you can write to (`~/.local/bin`, `~/.cargo/bin`,
-  `~/.docker/bin`, `~/Library/pnpm`, nvm's folders, and usually `/opt/homebrew/bin` and
-  `/usr/local/bin`), so another program running as you could replace them. macOS may let these
-  child processes use Mac Cleaner's Full Disk Access. Restricting the tool locations is planned;
-  until then, grant Full Disk Access only if you trust what is installed in those folders.
-
 ## From the command line
 
 The same scanner runs in Terminal. From the repository root, after `yarn install`:
@@ -197,8 +177,7 @@ yarn mac-cleaner scan --summary
 ```
 
 It lists what is safe to remove with the reasons, how much needs review (the app shows those
-items), and what was not checked; it changes nothing. To remove the
-Safe items that are ready:
+items), and what was not checked; it changes nothing. To remove the Safe items that are ready:
 
 ```bash
 yarn mac-cleaner plan --safe
@@ -241,6 +220,58 @@ in the app; you remove their items there. They live in files the project never e
 The project's own rules are each a TypeScript file backed by a source;
 [docs/adding-rules.md](docs/adding-rules.md) shows how to add one, and how a custom rule becomes
 one.
+
+## Development
+
+| Command | What it does |
+|---|---|
+| `yarn dev` | Run the app with live reload |
+| `yarn lint` / `yarn lint:fix` | ESLint, which also checks and fixes formatting (no Prettier) |
+| `yarn typecheck` | TypeScript in every workspace |
+| `yarn test` | Unit tests (Vitest) |
+| `yarn build` | Build main, preload and renderer into `apps/desktop/out` |
+| `yarn smoke` | Start the built app without a window or Dock icon, scan and remove on a temporary fake home through the UI bridge and check the results |
+| `yarn e2e` | End-to-end tests (Playwright): build the app, then click through scan, removal, Undo, the Needs review dialog, Quarantine, History, Settings, "Never suggest this", the list filters and Large folders in the hidden window, each test on its own temporary fake home. Local only: CI does not run it |
+| `yarn build`, then `node apps/desktop/scripts/smoke.mjs --screenshots <dir>` | Like `yarn smoke` (which builds first; this uses the last build), but scans your home folder (read only) and saves screenshots of the hidden window, light and dark |
+| `yarn scan` / `yarn scan --json` | Read-only scan from the command line (dry run); changes nothing |
+| `yarn package` | Build `Mac Cleaner.app` locally |
+| `yarn icon` | Render the app icon (`apps/desktop/build/icon.svg`) to `icon.png` and `icon.icns` |
+| `yarn check` | Lint, typecheck, test and build in one go |
+| `yarn rules-doc` | Write `docs/rules.md` from the rules (needed after changing a rule) |
+
+Dependencies are installed only when they are at least 7 days old (`npmMinimalAgeGate` in
+`.yarnrc.yml`), and install scripts run only for packages listed in `dependenciesMeta`.
+
+The layout of the repository, the stack and where Mac Cleaner keeps its own data on your Mac are
+in [docs/architecture.md](docs/architecture.md).
+
+### Security model of the app
+
+- The window runs sandboxed with context isolation and without Node. It can only call the
+  functions the preload script exposes, and the main process answers only its own page.
+- The built page has a strict Content Security Policy and cannot open windows or navigate away.
+- The packaged app has Electron's fuses set so that no other program can start it as plain Node
+  (`ELECTRON_RUN_AS_NODE`), with `NODE_OPTIONS` or with a debugger and borrow its Full Disk Access;
+  it loads only its own, integrity-checked `app.asar`. It is signed with the hardened runtime, so
+  macOS ignores `DYLD_*` variables and refuses debuggers; it has only the JIT entitlement V8 needs
+  and the one that lets a self-signed build load its own Electron framework.
+- Every file move and deletion lives in one guarded module (`packages/core/src/removal/`), which
+  checks each item again right before it moves. ESLint rejects `rm`, `unlink`, `rename` and similar
+  calls anywhere else, and `chmod`, `utimes`, `symlink` and similar calls outside tests; it allows
+  `child_process` only in the few files that start tools, listed in `eslint.config.js`. Writing a
+  file is not covered: the app and the CLI write their own settings, logs and plans. This is a
+  tripwire for mistakes, not a sandbox. The only other places allowed to move or delete are the
+  app's move to the Trash (`apps/desktop/src/main/trash.ts`) and the build scripts and tests, which
+  touch only temporary folders they made, each with a comment that says why.
+- The window sends item IDs, or for Remove app the `~` paths of the ticked data folders, and the
+  main process looks each one up in its own scan: nothing the window sends is used as a path.
+- Accepted risk: to measure and clean developer caches, a scan runs your own developer tools
+  (`docker`, `pnpm`, `uv`, `simctl`, and `brew` when you remove an app installed as a Homebrew
+  cask). Some of them are found in folders you can write to (`~/.local/bin`, `~/.cargo/bin`,
+  `~/.docker/bin`, `~/Library/pnpm`, nvm's folders, and usually `/opt/homebrew/bin` and
+  `/usr/local/bin`), so another program running as you could replace them. macOS may let these
+  child processes use Mac Cleaner's Full Disk Access. Restricting the tool locations is planned;
+  until then, grant Full Disk Access only if you trust what is installed in those folders.
 
 ## Contributing and security
 
