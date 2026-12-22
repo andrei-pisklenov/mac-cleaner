@@ -1,0 +1,50 @@
+# Local build only: `yarn package` makes release/mac-*/Mac Cleaner.app. Nothing is published.
+# Signing is chosen by scripts/package.mjs (local identity if present, otherwise ad hoc).
+appId: local.maccleaner.app
+productName: Mac Cleaner
+copyright: Copyright © 2026 Mac Cleaner contributors
+directories:
+  output: release
+  buildResources: build
+files:
+  - out/**/*
+  - package.json
+asar: true
+# electron-vite bundles every runtime dependency into out/, and package.json lists none. While that
+# holds, scripts/before-build.mjs returns false, so electron-builder skips its node_modules search
+# (`npm list` over the whole workspace, 2 to 12 seconds, always empty). npmRebuild must be true for
+# the hook to run. Once the app gets a runtime dependency, the hook returns true and electron-builder
+# collects it and rebuilds native modules for Electron.
+npmRebuild: true
+beforeBuild: ./scripts/before-build.mjs
+# The app may hold Full Disk Access. These fuses stop other programs from borrowing that grant by
+# starting its binary as plain Node (ELECTRON_RUN_AS_NODE), with NODE_OPTIONS or with a debugger,
+# and make it load only its own, integrity-checked app.asar. The page loads from the app's own
+# scheme (src/main/appProtocol.ts), so file: pages need none of Chromium's extra rights.
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  enableCookieEncryption: true
+  grantFileProtocolExtraPrivileges: false
+mac:
+  target: dir
+  category: public.app-category.utilities
+  hardenedRuntime: true
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  gatekeeperAssess: false
+  notarize: false
+  # Electron's 220 locale.pak files are resources, not code: the framework's seal
+  # (_CodeSignature/CodeResources) already covers them. @electron/osx-sign 1.3.3 signs each one three
+  # times (it follows the framework's symlinks), 660 of 721 codesign calls and most of the build time.
+  signIgnore:
+    - '\.lproj/locale\.pak$'
+  # No secure timestamp, which saves a network round trip per signed file. Only notarization needs
+  # one, and a self-signed or ad hoc build cannot be notarized. A timestamp would also keep a
+  # signature valid after the certificate expires (the local one in 2036); a rebuild after renewing
+  # it signs again. Remove this line if the app is ever signed with Developer ID and notarized.
+  timestamp: none
+publish: null

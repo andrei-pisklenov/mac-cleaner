@@ -1,0 +1,49 @@
+name: Bug report
+description: Something in the app or the command line does not work as described.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        If the bug makes Mac Cleaner offer or remove something it should not, please report it
+        privately instead (Security tab › Report a vulnerability). See SECURITY.md.
+        Do not paste `scan --json` output: it holds absolute paths. `scan --summary` is fine.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. yarn dev\n2. Scan\n3. ..."
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version and Mac (Apple silicon or Intel)
+      placeholder: macOS 26.1, Apple silicon
+    validations:
+      required: true
+  - type: dropdown
+    id: how
+    attributes:
+      label: How do you run Mac Cleaner?
+      options:
+        - App built with yarn package
+        - App from source (yarn dev)
+        - Command line (yarn mac-cleaner)
+    validations:
+      required: true
+  - type: input
+    id: commit
+    attributes:
+      label: Commit (git rev-parse --short HEAD)
+  - type: textarea
+    id: output
+    attributes:
+      label: Output or screenshots
+      description: Error messages, `scan --summary`, a screenshot of the item's details. Paths with ~ only.

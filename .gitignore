@@ -1,0 +1,27 @@
+node_modules/
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/sdks
+!.yarn/versions
+.pnp.*
+
+dist/
+out/
+release/
+coverage/
+test-results/
+playwright-report/
+*.tsbuildinfo
+
+.DS_Store
+.env
+.env.*
+*.log
+
+# Local agent and editor files
+.claude/worktrees/
+.claude/settings.local.json
+.idea/
+.vscode/

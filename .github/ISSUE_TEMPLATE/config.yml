@@ -1,0 +1,6 @@
+# Security problems go through a private report, never a public issue (SECURITY.md).
+blank_issues_enabled: false
+contact_links:
+  - name: Report a vulnerability
+    url: https://github.com/andrei-pisklenov/mac-cleaner/security/advisories/new
+    about: Anything that makes Mac Cleaner offer or remove the wrong thing, or leaks paths. Reported privately.

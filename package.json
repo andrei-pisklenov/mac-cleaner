@@ -1,0 +1,59 @@
+{
+  "name": "mac-cleaner",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Find what you no longer need on your Mac, see why it can go, and remove only what you choose.",
+  "license": "MIT",
+  "author": "Mac Cleaner contributors",
+  "homepage": "https://github.com/andrei-pisklenov/mac-cleaner#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/andrei-pisklenov/mac-cleaner.git"
+  },
+  "bugs": {
+    "url": "https://github.com/andrei-pisklenov/mac-cleaner/issues"
+  },
+  "type": "module",
+  "packageManager": "yarn@4.18.1",
+  "engines": {
+    "node": ">=24"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "yarn workspace @mac-cleaner/desktop dev",
+    "build": "yarn workspace @mac-cleaner/desktop build",
+    "package": "yarn workspace @mac-cleaner/desktop package",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "typecheck": "tsc -p tsconfig.json && yarn workspaces foreach --all --exclude mac-cleaner run typecheck",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "smoke": "yarn workspace @mac-cleaner/desktop smoke",
+    "e2e": "yarn workspace @mac-cleaner/desktop e2e",
+    "check": "yarn lint && yarn typecheck && yarn test && yarn build",
+    "scan": "node apps/cli/src/main.ts scan",
+    "rules-doc": "node scripts/rules-doc.mjs",
+    "icon": "yarn workspace @mac-cleaner/desktop icon",
+    "mac-cleaner": "node apps/cli/src/main.ts"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@stylistic/eslint-plugin": "^6.0.1",
+    "@types/node": "^24",
+    "eslint": "^10.15.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.14.0",
+    "typescript": "~6.0.0",
+    "typescript-eslint": "^8.73.0",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.1"
+  },
+  "dependenciesMeta": {
+    "electron": {
+      "built": true
+    }
+  }
+}

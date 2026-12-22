@@ -1,0 +1,12 @@
+# Only the GitHub Actions, which CI pins to commit SHAs. npm packages are updated by hand with
+# Yarn's 7-day minimum age (see .yarnrc.yml and docs/architecture.md, "Stack and tooling").
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: ci

@@ -1,0 +1,49 @@
+name: Cleanup rule proposal
+description: Suggest a folder Mac Cleaner should offer, or a change to an existing rule.
+labels: [rule]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A rule is Safe only with a source that says the data is rebuildable; anything inferred goes
+        to Needs review. See docs/adding-rules.md and docs/rules-evidence.md for examples.
+  - type: input
+    id: tool
+    attributes:
+      label: App or tool
+      placeholder: Example Tool 3.x
+    validations:
+      required: true
+  - type: input
+    id: location
+    attributes:
+      label: Folder (with ~, never your user name)
+      placeholder: ~/Library/Caches/com.example.tool
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why can it go, and how does the data come back?
+    validations:
+      required: true
+  - type: textarea
+    id: sources
+    attributes:
+      label: Sources
+      description: Links to the owner's documentation (or source code, forum answers, labelled as such). How the tool cleans up after itself.
+    validations:
+      required: true
+  - type: textarea
+    id: conditions
+    attributes:
+      label: Conditions
+      description: What must not be running, what is lost (settings, history, offline use), how the location can be configured.
+  - type: dropdown
+    id: list
+    attributes:
+      label: Proposed list
+      options:
+        - Safe (sourced and rebuildable)
+        - Needs review
+        - Not sure

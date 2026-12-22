@@ -1,0 +1,21 @@
+{
+  "name": "@mac-cleaner/core",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Scanner, rules and safety checks. Pure TypeScript, no Electron.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./size": "./src/measure/size.ts",
+    "./format": "./src/format.ts",
+    "./app-usage": "./src/apps/usage.ts",
+    "./time": "./src/time.ts",
+    "./measure": "./src/measure/protocol.ts",
+    "./delete-process": "./src/removal/delete-serve.ts",
+    "./testing": "./src/testing/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  }
+}

@@ -1,0 +1,33 @@
+name: Release Please
+
+# Keeps a release pull request open with the next version and CHANGELOG.md, from Conventional
+# Commits on main. Merging it tags the version and creates a GitHub Release with the notes only:
+# no binaries are built or uploaded (everyone builds the app from source). The version goes into
+# the root package.json and the three workspaces (release-please-config.json, extra-files), so a
+# built app reports the released version.
+#
+# The release pull request is opened with GITHUB_TOKEN, and GitHub starts no workflows for that
+# token's pushes, so CI does not run on it by itself. If branch protection requires the CI check,
+# close and reopen the pull request (or push an empty commit to its branch) to start CI, or give
+# this action a GitHub App token instead.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: release-please
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: googleapis/release-please-action@5c625bfb5d1ff62eadeeb3772007f7f66fdcf071 # v4.4.1
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
