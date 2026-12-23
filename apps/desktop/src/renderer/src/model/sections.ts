@@ -2,7 +2,7 @@
 // removed by its own tool or shown only) and what their headers say. A section can be closed;
 // its header still counts its items and, while closed, how many of them are ticked.
 import type { FindingView, ListName } from '../../../shared/api.ts';
-import { canRunCommand, isSelectable } from './findings.ts';
+import { canRunCommand, isSelectable, totalBytes } from './findings.ts';
 import { formatBytes, formatNumber, plural } from './format.ts';
 import type { Entry } from './groups.ts';
 
@@ -63,7 +63,9 @@ function sectionName(list: ListName, key: SectionKey, members: readonly FindingV
  */
 export function sectionHeader(list: ListName, key: SectionKey, rows: readonly Entry[], selected = 0): string {
   const members = rows.flatMap((e) => e.members);
-  const bytes = members.reduce((sum, f) => sum + f.bytes, 0);
+  const bytes = totalBytes(members);
   const count = selected > 0 ? ` · ${formatNumber(selected)} selected` : '';
-  return `${sectionName(list, key, members)} · ${plural(rows.length, 'item', 'items')} · ${formatBytes(bytes)}${count}`;
+  // No size when something else counts all of it: "0 bytes" beside a row with a size would look wrong.
+  const size = members.length > 0 && members.every((f) => f.countedElsewhere) ? '' : ` · ${formatBytes(bytes)}`;
+  return `${sectionName(list, key, members)} · ${plural(rows.length, 'item', 'items')}${size}${count}`;
 }

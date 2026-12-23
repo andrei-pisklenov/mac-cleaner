@@ -47,6 +47,11 @@ export function sizeUnknown(finding: FindingView): boolean {
   return finding.sizeUnknown;
 }
 
+/** The findings' sizes added up, without those something else already counts (Docker's disk). */
+export function totalBytes(findings: readonly FindingView[]): number {
+  return findings.reduce((sum, f) => sum + (f.countedElsewhere ? 0 : f.bytes), 0);
+}
+
 export function sizeLabel(finding: FindingView): string {
   if (sizeUnknown(finding)) {
     return 'Size unknown';

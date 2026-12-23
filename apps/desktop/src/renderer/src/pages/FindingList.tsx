@@ -21,6 +21,7 @@ import {
   notSelectableReason,
   rowNote,
   sizeLabel,
+  totalBytes,
 } from '../model/findings.ts';
 import { formatBytes, plural } from '../model/format.ts';
 import { entriesOf, entryDated, entryFor, memberNoun } from '../model/groups.ts';
@@ -207,7 +208,6 @@ export function FindingList({
   const selected = entryFor(openRows, selectedId) ?? openRows[0] ?? null;
   const membersOf = (rows: Entry[]): FindingView[] => rows.flatMap((entry) => entry.members);
   const shown = membersOf(allRows);
-  const total = (list: FindingView[]): number => list.reduce((sum, f) => sum + f.bytes, 0);
   const rows = (list: Entry[]): JSX.Element[] => list.map((entry) => {
     const only = entry.members.length === 1 ? entry.members[0] : undefined;
     return only === undefined
@@ -238,7 +238,7 @@ export function FindingList({
   });
   const selectable = shown.filter(isSelectable);
   const checked = selectable.filter((f) => checkedIds.has(f.id));
-  const checkedBytes = total(checked);
+  const checkedBytes = totalBytes(checked);
   // Rows as the list shows them: one project's folders are one item.
   const checkedRows = selectedRows(allRows, checkedIds).length;
   const selectableRows = allRows.filter((e) => e.members.some(isSelectable)).length;
@@ -330,7 +330,7 @@ export function FindingList({
         <footer className="abar">
           <span className="num">
             <strong>{`${plural(checkedRows, 'item', 'items')} selected · ${formatBytes(checkedBytes)}`}</strong>
-            {` of ${formatBytes(total(shown))}`}
+            {` of ${formatBytes(totalBytes(shown))}`}
           </span>
           <span className="grow" />
           {[...LIST_MODES[kind]].reverse().map((mode, index, modes) => {

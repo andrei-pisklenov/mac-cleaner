@@ -4,6 +4,7 @@ import { access, lstat, readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { deniedReason } from '../deny.ts';
+import { DOCKER_DESKTOP_FOLDER, DOCKER_DESKTOP_HOLDS } from '../docker-desktop.ts';
 import { formatNumber } from '../format.ts';
 import { createLimiter } from '../limit.ts';
 import { measure } from '../measure/measure.ts';
@@ -54,6 +55,11 @@ export interface AppPart {
    * app's sandbox container: in quarantine, other programs could read it. Only for a warning.
    */
   privacyProtected?: true;
+  /**
+   * What the folder holds that may exist nowhere else (Docker's volumes). Remove app leaves such a
+   * folder unticked and says this while it is ticked.
+   */
+  holds?: string;
 }
 
 /**
@@ -126,6 +132,11 @@ const KNOWN_DATA: Record<string, readonly { path: string; label: string }[]> = {
   ],
   'com.todesktop.230313mzl4w4u92': [{ path: '.cursor', label: 'Extensions and settings' }],
   'com.docker.docker': [{ path: 'Library/Application Support/Docker Desktop', label: 'Docker Desktop data' }],
+};
+
+/** Folders that hold data which may exist nowhere else: a label that says so, and what they hold. */
+const HOLDS_DATA: Readonly<Record<string, { label: string; holds: string }>> = {
+  [DOCKER_DESKTOP_FOLDER]: { label: 'Disk with images, containers and volumes', holds: DOCKER_DESKTOP_HOLDS },
 };
 
 /** Places named after the bundle ID, with a label for each. */
@@ -311,10 +322,11 @@ export async function inventoryApp(ctx: ScanContext, appPath: string, facts: Inv
     if (size === null) {
       continue;
     }
+    const holdsData = match === 'name' ? undefined : HOLDS_DATA[place.path];
     parts.push({
       path: real,
       displayPath: tildify(real, ctx.home),
-      label: place.label,
+      label: holdsData?.label ?? place.label,
       match,
       strong: match !== 'name' && place.sharedWith === undefined,
       bytes: size.bytes,
@@ -322,6 +334,7 @@ export async function inventoryApp(ctx: ScanContext, appPath: string, facts: Inv
       created: isoOrNull(size.createdMs),
       ...(place.sharedWith === undefined ? {} : { sharedWith: place.sharedWith }),
       ...(privacyProtectedPlace(real, ctx.home) === null ? {} : { privacyProtected: true as const }),
+      ...(holdsData === undefined ? {} : { holds: holdsData.holds }),
     });
   }
 

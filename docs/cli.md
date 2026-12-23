@@ -344,7 +344,10 @@ by "Never suggest this") and `apps` (`AppEntry`, see
 finding, or an app's data folder (`parts`), from a place macOS privacy protection guards
 (`~/Library/Containers/…`, `~/Library/Group Containers/…`, `~/Library/Application Support/MobileSync`)
 has `"privacyProtected": true`: in quarantine, other programs could read it (the app warns before
-moving it; the command line never moves Needs review items). A
+moving it; the command line never moves Needs review items). An app's data folder that may hold the only
+copy of something (Docker Desktop's disk) says what it holds in `holds`. A finding with
+`"countedElsewhere": true` (the same disk) shows its size, but no total adds it, because other items or
+the Apps list already count it. A
 finding's `bytes` is a lower bound when `partial` is true (some parts could not be read or
 measured; the text report shows `≥`). A finding whose size is not known has `"sizeUnknown": true`
 and `bytes` 0 (the text report shows `unknown`): a tool that cannot say beforehand what it frees

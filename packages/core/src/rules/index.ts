@@ -13,6 +13,7 @@ import { updateDownloads } from './safe/update-downloads.ts';
 import { uvCache } from './safe/uv-cache.ts';
 import { yarnClassicCache } from './safe/yarn-classic-cache.ts';
 import { leftoverAppSupport, leftoverCaches, leftoverContainers } from './review/app-leftovers.ts';
+import { dockerDisk } from './review/docker-disk.ts';
 import { dockerStoppedContainers } from './review/docker-stopped-containers.ts';
 import { dockerUnusedImages } from './review/docker-unused-images.ts';
 import { denoCache } from './review/deno-cache.ts';
@@ -50,7 +51,7 @@ const unnamedCaches = unnamedCachesRule(() => RULES);
  * Bumped whenever the project's own rule set changes; shown in the app and written to the action log.
  * Custom rules never bump it (constitution II): reports count them in `customRules` instead.
  */
-export const RULES_VERSION = 16;
+export const RULES_VERSION = 17;
 
 /** The project's own rules for the home folder: Safe, then Needs review. */
 const HOME_RULES: readonly Rule[] = [
@@ -69,6 +70,7 @@ const HOME_RULES: readonly Rule[] = [
   playwrightOldBrowsers,
   trash,
   // Needs review
+  dockerDisk,
   dockerUnusedImages,
   dockerStoppedContainers,
   dockerUnusedVolumes,

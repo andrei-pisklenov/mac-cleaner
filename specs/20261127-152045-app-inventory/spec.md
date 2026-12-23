@@ -79,7 +79,8 @@ then with "delete"; the app is in the stand-in Trash and its own data in quarant
 **Acceptance Scenarios**:
 
 1. **Given** an app that is not running, **When** the user opens "Remove <app>…", **Then** step 1
-   lists the app, each data folder that belongs to it (all ticked), what stays and why, and a
+   lists the app, each data folder that belongs to it (all ticked, except Docker's disk since
+   [docker-space-explained](../20261223-160139-docker-space-explained/spec.md)), what stays and why, and a
    warning that settings and sign-ins in the ticked folders go with it; Continue needs "I understand".
 2. **Given** step 2, **When** the user types `delete` and confirms, **Then** the app moves to the
    Trash or is uninstalled by Homebrew, and the ticked folders move to quarantine.

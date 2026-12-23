@@ -7,7 +7,7 @@ import { Icon } from '../components/icons.tsx';
 import { MasterCheckbox } from '../components/MasterCheckbox.tsx';
 import { PickRow } from '../components/PickRow.tsx';
 import { ProgressBar } from '../components/ProgressBar.tsx';
-import { partsOf } from '../model/apps.ts';
+import { partsOf, tickedAtFirst } from '../model/apps.ts';
 import { formatBytes, formatNumber, plural } from '../model/format.ts';
 import { protectedFoldersNote } from '../model/protectedNote.ts';
 import { setAll, toggle } from '../model/selection.ts';
@@ -49,7 +49,9 @@ export function RemoveAppDialog({ app, sharedWithCopy, settings, onClose, onDone
   /** Folders that stay where they are: only the name matches, or another app uses them. */
   const stays = [...weak, ...shared];
   const [step, setStep] = useState<Step>({ kind: 'choose' });
-  const [chosen, setChosen] = useState<Set<string>>(new Set(sharedWithCopy ? [] : data.map((p) => p.displayPath)));
+  const [chosen, setChosen] = useState<Set<string>>(
+    new Set(sharedWithCopy ? [] : tickedAtFirst(data).map((p) => p.displayPath)),
+  );
   const [understood, setUnderstood] = useState(false);
   const [typed, setTyped] = useState('');
   const chosenBytes = data.filter((p) => chosen.has(p.displayPath)).reduce((sum, p) => sum + p.bytes, 0);
@@ -57,6 +59,8 @@ export function RemoveAppDialog({ app, sharedWithCopy, settings, onClose, onDone
   const protectedNote = protectedFoldersNote(
     data.filter((p) => chosen.has(p.displayPath) && p.privacyProtected).map((p) => p.label),
   );
+  /** Ticked folders that may hold the only copy of something. */
+  const holding = data.filter((p) => p.holds !== null && chosen.has(p.displayPath));
   const brew = app.origin === 'homebrew' && app.homebrewCask !== null;
   /** The app bundle itself, which Show in Finder reveals when only Finder can move it. */
   const appPart = app.parts.find((p) => p.match === 'app');
@@ -180,6 +184,9 @@ export function RemoveAppDialog({ app, sharedWithCopy, settings, onClose, onDone
                   <span className="grow">
                     <strong>{part.label}</strong>
                     <span className="row-path" title={part.displayPath}>{part.displayPath}</span>
+                    {part.holds !== null && !chosen.has(part.displayPath) && (
+                      <span className="row-note" data-testid="holds-kept">Stays on this Mac unless you tick it</span>
+                    )}
                   </span>
                   <span className="num strong">{formatBytes(part.bytes)}</span>
                 </PickRow>
@@ -211,6 +218,9 @@ export function RemoveAppDialog({ app, sharedWithCopy, settings, onClose, onDone
               <div>
                 {`Settings, sign-ins and anything else ${app.name} kept in the ticked folders go with it. Restorable from Quarantine for ${formatNumber(settings.retentionDays)} days.`}
               </div>
+              {holding.map((p) => (
+                <div key={p.id} data-testid="holds-warning">{`${p.displayPath} goes too. ${p.holds ?? ''} Back up what you need first.`}</div>
+              ))}
               {app.hasExtensions && (
                 <div>Its extensions (for example in Finder or Safari) stop working too.</div>
               )}

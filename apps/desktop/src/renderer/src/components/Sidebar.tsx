@@ -3,6 +3,7 @@ import type { JSX } from 'react';
 import type { DiskSpace, HeldSpace, ListName, ScanReportView } from '../../../shared/api.ts';
 import { appStatus } from '../model/apps.ts';
 import { diskLines, purgeableBytes, quarantineTitle, trashTitle } from '../model/disk.ts';
+import { totalBytes } from '../model/findings.ts';
 import { formatBytes, formatNumber } from '../model/format.ts';
 import { LIST_TITLE, LIST_TONE } from '../model/lists.ts';
 import { Icon } from './icons.tsx';
@@ -31,8 +32,9 @@ export function Sidebar({ view, onSelect, report, disk, held, retentionDays, onO
   thresholdDays: number;
 }): JSX.Element {
   const unusedApps = report?.apps.filter((a) => appStatus(a, thresholdDays) === 'unused').length;
-  const listBytes = (list: ListName): number | undefined => report?.findings.filter((f) => f.list === list)
-    .reduce((sum, f) => sum + f.bytes, 0);
+  const listBytes = (list: ListName): number | undefined => (
+    report === null ? undefined : totalBytes(report.findings.filter((f) => f.list === list))
+  );
   const safeBytes = listBytes('safe');
   const reviewBytes = listBytes('review');
   const systemBytes = listBytes('system');

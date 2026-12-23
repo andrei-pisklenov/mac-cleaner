@@ -50,6 +50,8 @@ export interface FindingView {
   group: { id: string; title: string; displayPath: string; noun: NounView } | null;
   /** From a place macOS privacy protection guards: in quarantine, other programs could read it. */
   privacyProtected: boolean;
+  /** The size is part of something else the scan shows (Docker's disk): no total may add it. */
+  countedElsewhere: boolean;
 }
 
 /** What one item of a group is called: folder by default, "report" for old crash reports. */
@@ -79,6 +81,8 @@ export interface AppPartView {
   sharedWith: string | null;
   /** In a place macOS privacy protection guards (a sandbox container): in quarantine, others could read it. */
   privacyProtected: boolean;
+  /** What it holds that may exist nowhere else (Docker's volumes): Remove app starts with it unticked. */
+  holds: string | null;
 }
 
 export interface AppView {

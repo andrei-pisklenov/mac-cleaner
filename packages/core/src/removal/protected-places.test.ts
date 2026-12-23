@@ -14,7 +14,7 @@ const RULE_IDS = RULES.map((rule) => rule.id);
 const at = (rel: string): string => path.join(home, rel);
 
 describe('the restore shapes against the rules', () => {
-  it('give every rule rooted in a protected data place a shape there, and every shape names a real rule', async () => {
+  it('give every rule that moves items from a protected data place a shape there (a report-only rule none), and every shape names a real rule', async () => {
     const ctx = await testContext();
     const seen: string[] = [];
     for (const rule of RULES) {
@@ -25,7 +25,8 @@ describe('the restore shapes against the rules', () => {
         }
         if (place?.kind === 'data') {
           const relative = path.relative(ctx.home, root);
-          expect(RESTORE_SHAPES.some((s) => s.folder === relative && s.ruleIds.includes(rule.id)), `${rule.id} at ~/${relative}`).toBe(true);
+          expect(RESTORE_SHAPES.some((s) => s.folder === relative && s.ruleIds.includes(rule.id)), `${rule.id} at ~/${relative}`)
+            .toBe(rule.action.kind !== 'report');
         }
         if (place?.kind === 'own') {
           // An item directly in the rule's root goes back.

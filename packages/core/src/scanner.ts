@@ -68,6 +68,8 @@ export interface Finding {
    * other programs could read it. Only for showing a warning; never read by removal.
    */
   privacyProtected?: true;
+  /** The size is part of something else the scan shows: no total may add it. */
+  countedElsewhere?: true;
 }
 
 export interface FindingGroup {
@@ -122,6 +124,7 @@ function baseFinding(rule: Rule, candidate: Candidate, home: string): Omit<Findi
     sources: rule.sources,
     evidence: rule.evidence,
     ...(rule.reasoning === undefined ? {} : { reasoning: rule.reasoning }),
+    ...(candidate.countedElsewhere === undefined ? {} : { countedElsewhere: true as const }),
     ...(group === undefined
       ? {}
       : { group: { id: `${rule.id}#${group.key}`, title: group.title, displayPath: tildify(group.path, home) } }),

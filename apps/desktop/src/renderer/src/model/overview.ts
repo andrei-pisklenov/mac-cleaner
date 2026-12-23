@@ -1,6 +1,7 @@
 // The totals of the Overview cards. Pure, so the cards and their tests say the same.
 import type { ScanReportView } from '../../../shared/api.ts';
 import { appStatus } from './apps.ts';
+import { totalBytes } from './findings.ts';
 
 export interface OverviewTotals {
   safe: {
@@ -26,8 +27,6 @@ export interface OverviewTotals {
   };
 }
 
-const sum = (sizes: readonly { bytes: number }[]): number => sizes.reduce((total, s) => total + s.bytes, 0);
-
 /** The cards' numbers for `report`: give it the report without the items removed since the scan. */
 export function overviewTotals(
   report: ScanReportView,
@@ -39,14 +38,14 @@ export function overviewTotals(
   const unused = report.apps.filter((a) => appStatus(a, thresholdDays, nowMs) === 'unused');
   return {
     safe: {
-      bytes: sum(safe),
-      readyBytes: sum(safe.filter((f) => f.blockedBy.length === 0 && f.removal !== 'report')),
+      bytes: totalBytes(safe),
+      readyBytes: totalBytes(safe.filter((f) => f.blockedBy.length === 0 && f.removal !== 'report')),
       waiting: safe.filter((f) => f.blockedBy.length > 0).length,
-      reportBytes: sum(safe.filter((f) => f.removal === 'report')),
+      reportBytes: totalBytes(safe.filter((f) => f.removal === 'report')),
     },
     review: {
-      bytes: sum(review),
-      reportBytes: sum(review.filter((f) => f.removal === 'report')),
+      bytes: totalBytes(review),
+      reportBytes: totalBytes(review.filter((f) => f.removal === 'report')),
     },
     apps: {
       unused: unused.length,

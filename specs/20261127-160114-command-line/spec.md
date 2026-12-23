@@ -169,6 +169,7 @@ with a plan made with non-default values and check the fresh scan used them.
 - Run as root: refused before any command runs.
 - A restore names an unknown run or items: nothing is restored and the command reports it as
   refused.
+- Docker's disk is listed but in no total ([docker-space-explained](../20261223-160139-docker-space-explained/spec.md)).
 - Items the owning tool deletes for good (Docker build cache, uv cache, pnpm store), Needs review
   items and report-only items are never in a plan.
 

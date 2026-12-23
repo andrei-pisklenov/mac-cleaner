@@ -70,6 +70,7 @@ function PartRow({ part, onReveal }: { part: AppPartView; onReveal: (id: string)
           )}
         </div>
         <div className="mono muted">{part.displayPath}</div>
+        {part.holds !== null && <div className="small" data-testid="part-holds">{part.holds}</div>}
         <div className="muted small" data-testid="part-dates">
           {'Created '}
           <ItemDate iso={part.created} label="Created" />
@@ -177,7 +178,7 @@ function AppInspector({ app, thresholdDays, onReveal, onRemove }: {
                 {`Remove ${app.name}…`}
               </button>
               <p className="muted small">
-                The app goes to the Trash (or Homebrew uninstalls it); the folders above go to quarantine.
+                The app goes to the Trash (or Homebrew uninstalls it); the folders you tick go to quarantine.
               </p>
             </div>
           )

@@ -88,6 +88,11 @@ export interface Candidate {
    * engine that was checked even if the current Docker context changes in between.
    */
   dockerHost?: string;
+  /**
+   * The size is part of something else the scan shows (Docker's disk: the Apps list and the other
+   * Docker items), so no total may add it. The item itself still shows it.
+   */
+  countedElsewhere?: true;
   /** What the scan checked or found, shown as evidence. Only facts that were actually checked. */
   facts: string[];
   /** Why it cannot be removed right now (for example an app is running). Empty when it can. */

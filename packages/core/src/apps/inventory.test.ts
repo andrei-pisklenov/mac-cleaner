@@ -118,6 +118,30 @@ describe('scanApps', () => {
     expect(editor.parts.length).toBeGreaterThan(1);
   });
 
+  it('says what Docker Desktop\'s data folder holds, and nothing for other containers', async () => {
+    const home = await makeTempDir('mac-cleaner-home-');
+    const apps = path.join(home, 'Applications');
+    await writeTree(home, {
+      'Applications/Docker.app/Contents/Info.plist': 'x',
+      'Applications/Other.app/Contents/Info.plist': 'x',
+      'Library/Containers/com.docker.docker/Data/vms/0/data/Docker.raw': 5000,
+      'Library/Application Support/Docker Desktop/settings.json': '{}',
+      'Library/Containers/com.example.other/Data/x': 1000,
+    });
+    const tool = tools({
+      [path.join(apps, 'Docker.app')]: { CFBundleIdentifier: 'com.docker.docker' },
+      [path.join(apps, 'Other.app')]: { CFBundleIdentifier: 'com.example.other' },
+    }, {});
+    const ctx = { home, env: {}, uid: process.getuid?.() ?? 0, now: new Date(), system: fakeSystem({ tool }) };
+    const result = await scanApps(ctx, { appFolders: [apps], caskroomRoots: [] });
+    const holding = result.flatMap((a) => a.parts).filter((p) => p.holds !== undefined);
+    expect(holding.map((p) => [p.displayPath, p.label])).toEqual([
+      ['~/Library/Containers/com.docker.docker', 'Disk with images, containers and volumes'],
+    ]);
+    expect(holding[0]!.holds).toMatch(/only copy of a database/);
+    expect(holding[0]!.strong).toBe(true);
+  });
+
   it('never counts a symbolic link pointing outside the home folder', async () => {
     const { ctx, apps } = await setup();
     const helper = (await scanApps(ctx, { appFolders: [apps], caskroomRoots: [] })).find((a) => a.name === 'Helper')!;

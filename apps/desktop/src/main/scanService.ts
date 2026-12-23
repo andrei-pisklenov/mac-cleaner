@@ -53,7 +53,7 @@ function hiddenByList(hidden: readonly Finding[]): HiddenView[] {
   for (const finding of hidden) {
     const entry = totals.get(finding.list) ?? { list: finding.list, items: 0, bytes: 0 };
     entry.items += 1;
-    entry.bytes += finding.bytes;
+    entry.bytes += finding.countedElsewhere === true ? 0 : finding.bytes;
     totals.set(finding.list, entry);
   }
   return [...totals.values()];
@@ -99,6 +99,7 @@ export function toFindingView(finding: Finding): FindingView {
           noun: groupNoun(finding.group.id),
         },
     privacyProtected: finding.privacyProtected === true,
+    countedElsewhere: finding.countedElsewhere === true,
   };
 }
 
@@ -137,6 +138,7 @@ function toAppView(entry: AppEntry): AppView {
       // The note names other apps with ~ already (inventory.ts).
       sharedWith: part.sharedWith ?? null,
       privacyProtected: part.privacyProtected === true,
+      holds: part.holds ?? null,
     })),
   };
 }

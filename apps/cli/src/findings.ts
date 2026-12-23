@@ -5,8 +5,9 @@ import { appStatus, UNUSED_APP_DAYS } from '@mac-cleaner/core/app-usage';
 
 export type RemovalKind = 'quarantine' | 'deleted-for-good';
 
-export function sumBytes(items: readonly { bytes: number }[]): number {
-  return items.reduce((sum, item) => sum + item.bytes, 0);
+/** Adds sizes up, without items whose size something else the scan shows already counts (Docker's disk). */
+export function sumBytes(items: readonly { bytes: number; countedElsewhere?: true }[]): number {
+  return items.reduce((sum, item) => sum + (item.countedElsewhere === true ? 0 : item.bytes), 0);
 }
 
 /** Apps unused for UNUSED_APP_DAYS, by the same rule as the app's Apps page. */

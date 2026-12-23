@@ -124,7 +124,7 @@ async function contextEndpoint(ctx: ScanContext): Promise<{ host: string; scheme
  * another machine (`ssh://`, `tcp://`) is not checked, so its numbers never show here and its build
  * cache is never pruned from this Mac.
  */
-const dockerDf = perScan(async (ctx: ScanContext): Promise<DockerDf> => {
+export const dockerDf = perScan(async (ctx: ScanContext): Promise<DockerDf> => {
   const context = await contextEndpoint(ctx);
   if (context === 'missing') {
     return { status: 'none', reason: 'Docker is not installed' };
@@ -142,7 +142,7 @@ const dockerDf = perScan(async (ctx: ScanContext): Promise<DockerDf> => {
     return { status: 'none', reason: 'Docker is not installed' };
   }
   if (result.exitCode !== 0) {
-    return { status: 'not-checked', reason: 'Docker is installed but not running, so it could not be asked' };
+    return { status: 'not-checked', reason: 'Docker is installed but not running, so it could not be asked; open Docker and scan again' };
   }
   return { status: 'ok', rows: parseSystemDf(result.stdout), host };
 });

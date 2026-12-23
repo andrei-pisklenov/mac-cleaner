@@ -35,6 +35,8 @@ describe('toFindingView', () => {
   it('passes the protected-place mark on as a yes or no', () => {
     expect(toFindingView(finding).privacyProtected).toBe(false);
     expect(toFindingView({ ...finding, privacyProtected: true }).privacyProtected).toBe(true);
+    expect(toFindingView(finding).countedElsewhere).toBe(false);
+    expect(toFindingView({ ...finding, countedElsewhere: true }).countedElsewhere).toBe(true);
   });
 
   it('never passes the absolute path to the window', () => {
@@ -97,7 +99,7 @@ describe('ScanService with exclusions', () => {
       roots: () => [path.join(home, 'cache')],
       find: () => Promise.resolve({
         status: 'found',
-        candidates: ['a', 'b'].map((name) => ({ key: `cache/${name}`, path: path.join(home, 'cache', name), facts: [], blockedBy: [] })),
+        candidates: ['a', 'b'].map((name) => ({ key: `cache/${name}`, path: path.join(home, 'cache', name), facts: [], blockedBy: [], ...(name === 'b' ? { countedElsewhere: true as const } : {}) })),
       }),
     };
     const service = testScanner(home, {
@@ -119,6 +121,11 @@ describe('ScanService with exclusions', () => {
     expect(service.reportView()?.findings.map((f) => f.id)).toEqual(['test/cache:cache/b']);
     expect(service.reportView()?.hidden).toEqual([{ list: 'safe', items: 1, bytes: expect.any(Number) as unknown }]);
     expect(service.latestReport?.findings.map((f) => f.id)).toEqual(['test/cache:cache/b']);
+    // An item something else already counts adds nothing to the hidden total either.
+    const [before] = service.reportView()!.hidden;
+    exclusions.push(service.describeExclusion({ kind: 'finding', id: 'test/cache:cache/b' }, new Date('2026-12-04T00:00:00Z'))!);
+    expect(service.reportView()?.hidden).toEqual([{ ...before, items: 2 }]);
+    exclusions.pop();
     expect(service.pathOf('test/cache:cache/a')).toBeNull();
     // Undo: the item is back at once, without a new scan.
     exclusions.length = 0;

@@ -36,6 +36,14 @@ describe('overviewTotals', () => {
     });
   });
 
+  it('adds nothing for an item something else already counts', () => {
+    const totals = overviewTotals(report([
+      finding('images', 20, { removal: 'report' }),
+      finding('disk', 5000, { removal: 'report', countedElsewhere: true }),
+    ]), 180, NOW);
+    expect(totals.review).toEqual({ bytes: 20, reportBytes: 20 });
+  });
+
   it('counts only what the report it gets still holds', () => {
     // App gives the report without the items removed since the scan, as the sidebar does.
     const all = [finding('npm', 100, { list: 'safe' }), finding('pip', 30, { list: 'safe' })];

@@ -7,7 +7,7 @@ Every rule Mac Cleaner knows, generated from the rule files in `packages/core/sr
 rule is written the way it is, with the sources checked, is in [rules-evidence.md](rules-evidence.md);
 how removal works is in the [guarded removal spec](../specs/20261127-160314-guarded-removal/spec.md).
 
-Rule set version 16 · 45 rules: 14 Safe, 28 Needs review, 3 System.
+Rule set version 17 · 46 rules: 14 Safe, 29 Needs review, 3 System.
 
 | Rule | List | ID |
 | --- | --- | --- |
@@ -25,6 +25,7 @@ Rule set version 16 · 45 rules: 14 Safe, 28 Needs review, 3 System.
 | [JetBrains caches of removed IDE versions](#jetbrains-caches-of-removed-ide-versions-ide-cachesjetbrains-old-versions) | Safe | `ide-caches/jetbrains-old-versions` |
 | [Old Playwright browsers](#old-playwright-browsers-developerplaywright-old-browsers) | Safe | `developer/playwright-old-browsers` |
 | [Trash](#trash-trash) | Safe | `trash` |
+| [Docker's disk space](#dockers-disk-space-dockerdisk) | Needs review | `docker/disk` |
 | [Docker images not used by a container](#docker-images-not-used-by-a-container-dockerunused-images) | Needs review | `docker/unused-images` |
 | [Stopped Docker containers](#stopped-docker-containers-dockerstopped-containers) | Needs review | `docker/stopped-containers` |
 | [Docker volumes not used by a container](#docker-volumes-not-used-by-a-container-dockerunused-volumes) | Needs review | `docker/unused-volumes` |
@@ -293,6 +294,25 @@ Safe · rule version 1
 **Evidence:** [rules-evidence.md#33-the-trash-trash-report-only](rules-evidence.md#33-the-trash-trash-report-only)
 
 ## Needs review
+
+### Docker's disk space (`docker/disk`)
+
+Needs review · rule version 1
+
+**Why:** Docker Desktop keeps its images, containers, volumes and build cache in one disk file in this folder. It is listed so you can see how much space Docker uses; the size is not added to any total here, because the Apps list and the other Docker items already count it.
+
+**After removal:** Mac Cleaner never removes it. Remove what you do not need in Docker itself: the space returns to macOS when Docker makes its disk file smaller, which can take a few minutes while Docker runs. Docker's Mac FAQ also has a command that asks for it at once.
+
+**Before you remove:** It holds everything in Docker: images, containers and volumes. Volumes can hold the only copy of a database or uploads. Do not delete this folder or its Docker.raw file by hand.
+
+**Removal:** Shown only, with the command to run yourself: `docker system df -v`.
+
+**Sources:**
+
+- [FAQs for Docker Desktop for Mac | Docker Docs](https://docs.docker.com/desktop/troubleshoot-and-support/faqs/macfaqs/) (official documentation)
+- [docker system df | Docker Docs](https://docs.docker.com/reference/cli/docker/system/df/) (official documentation)
+
+**Evidence:** [rules-evidence.md#40-docker-desktops-disk-librarycontainerscomdockerdocker](rules-evidence.md#40-docker-desktops-disk-librarycontainerscomdockerdocker)
 
 ### Docker images not used by a container (`docker/unused-images`)
 
@@ -595,7 +615,7 @@ Needs review · rule version 2
 
 ### Sandbox container of an uninstalled app (`app-leftovers/containers`)
 
-Needs review · rule version 2
+Needs review · rule version 3
 
 **Why:** macOS creates a container named after a sandboxed app’s bundle ID, and only that app uses it. No installed app has this bundle ID.
 

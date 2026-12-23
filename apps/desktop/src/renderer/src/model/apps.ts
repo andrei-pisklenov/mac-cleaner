@@ -34,6 +34,11 @@ export function partsOf(app: AppView): { strong: AppPartView[]; weak: AppPartVie
   };
 }
 
+/** The data folders Remove app ticks at first: not those that may hold the only copy of something. */
+export function tickedAtFirst(data: readonly AppPartView[]): AppPartView[] {
+  return data.filter((p) => p.holds === null);
+}
+
 /**
  * The Last opened column's "N days ago" (a form the column keeps, spec finding-dates), "today",
  * or "in the future" for a Spotlight date more than a day ahead (a wrong clock, a restored backup).

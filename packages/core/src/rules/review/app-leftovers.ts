@@ -4,6 +4,7 @@
 import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 
+import { DOCKER_DESKTOP_HOLDS, DOCKER_DESKTOP_ID } from '../../docker-desktop.ts';
 import { formatNumber } from '../../format.ts';
 import { formatBytes } from '../../measure/size.ts';
 import { daysSince, isRealFolder, measureFor, perScan } from '../helpers.ts';
@@ -134,6 +135,9 @@ function candidatesFor(ctx: ScanContext, place: LeftoverPlace, all: Leftover[], 
       path: leftover.path,
       facts,
       blockedBy: runningKnown ? [] : ['Could not check which apps are running'],
+      ...(place === 'containers' && leftover.bundleId.toLowerCase() === DOCKER_DESKTOP_ID
+        ? { warnings: [`This is Docker Desktop's disk. ${DOCKER_DESKTOP_HOLDS}`] }
+        : {}),
     };
   });
 }
@@ -225,7 +229,8 @@ export const leftoverAppSupport = leftoverRule({
 export const leftoverContainers = leftoverRule({
   place: 'containers',
   id: 'app-leftovers/containers',
-  version: 2,
+  // 3: Docker Desktop's folder says that it holds images, containers and volumes.
+  version: 3,
   title: 'Sandbox container of an uninstalled app',
   why: 'macOS creates a container named after a sandboxed app’s bundle ID, and only that app uses it. No '
     + 'installed app has this bundle ID.',
