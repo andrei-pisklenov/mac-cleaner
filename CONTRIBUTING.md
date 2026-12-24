@@ -77,8 +77,10 @@ To propose a rule without writing it, open an issue with the rule-proposal templ
 - Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/)
   (`feat(rules): …`, `fix(removal): …`, `docs: …`). Release Please builds
   `CHANGELOG.md` and the next version from them: `feat` and `fix` show up in the release notes.
-- `yarn check` must pass; CI also packages the app and runs the smoke test. For changes to the
-  window, run `yarn e2e` too and add or update a test in `apps/desktop/e2e/`.
+- `yarn check` must pass on a Mac. CI runs on Linux and leaves out the tests that need macOS
+  (removal, quarantine and others, listed in `vitest.config.ts`), so a green CI alone does not cover
+  them; maintainers run "CI on macOS" by hand for those, the packaged app and its smoke test. For
+  changes to the window, run `yarn e2e` too and add or update a test in `apps/desktop/e2e/`.
 - Update the docs (the spec, README, docs/, CLAUDE.md, the skills in `.claude/skills/`) when
   behaviour changes.
 

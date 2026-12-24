@@ -1,0 +1,54 @@
+# What needs a Mac: every test, the packaged app and its smoke test. Started by hand (Actions, CI on
+# macOS, Run workflow), for example before a release or after a change to removal. A run can wait long
+# for a Mac runner; GitHub fails it after about 15 minutes without one, before any step.
+name: CI on macOS
+
+on:
+  workflow_dispatch:
+
+# Actions are pinned to full commit SHAs (the tag in the comment); Dependabot proposes updates.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-mac-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version-file: .nvmrc
+          # Its own cache would run the runner's Yarn 1 before Corepack is enabled, which refuses this
+          # project's packageManager; the cache step below does the job.
+          package-manager-cache: false
+
+      - name: Enable Corepack (Yarn from packageManager)
+        run: corepack enable
+
+      # Yarn 4's global package cache and Electron's download, keyed by the lockfile.
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.yarn/berry/cache
+            ~/Library/Caches/electron
+          key: deps-${{ runner.os }}-${{ hashFiles('yarn.lock') }}
+
+      - name: Install
+        run: yarn install --immutable
+
+      - name: Test
+        run: yarn test
+
+      - name: Package (ad hoc signed, not uploaded)
+        run: yarn package
+
+      - name: Smoke test the packaged app
+        run: yarn workspace @mac-cleaner/desktop smoke:packaged

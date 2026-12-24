@@ -1,3 +1,5 @@
+# The checks that run on Linux, whose runners are easy to get. The rest needs macOS and is in
+# ci-mac.yml, started by hand: GitHub's Mac runners are often not available.
 name: CI
 
 on:
@@ -15,8 +17,8 @@ concurrency:
 
 jobs:
   check:
-    runs-on: macos-latest
-    timeout-minutes: 20
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
@@ -37,7 +39,7 @@ jobs:
         with:
           path: |
             ~/.yarn/berry/cache
-            ~/Library/Caches/electron
+            ~/.cache/electron
           key: deps-${{ runner.os }}-${{ hashFiles('yarn.lock') }}
 
       - name: Install
@@ -49,7 +51,7 @@ jobs:
       - name: Typecheck
         run: yarn typecheck
 
-      - name: Test
+      - name: Test (without the files that need macOS, see vitest.config.ts)
         run: yarn test
 
       # Node runs the command line's TypeScript directly, so a relative import without its .ts
@@ -59,9 +61,3 @@ jobs:
 
       - name: Build
         run: yarn build
-
-      - name: Package (ad hoc signed, not uploaded)
-        run: yarn package
-
-      - name: Smoke test the packaged app
-        run: yarn workspace @mac-cleaner/desktop smoke:packaged
