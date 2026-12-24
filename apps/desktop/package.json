@@ -1,7 +1,7 @@
 {
   "name": "@mac-cleaner/desktop",
   "productName": "Mac Cleaner",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "description": "Mac Cleaner desktop app (Electron).",
   "author": "Mac Cleaner contributors",
