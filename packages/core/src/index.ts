@@ -14,9 +14,14 @@ export {
   STALE_WORKTREE_DAYS_MAX,
   STALE_WORKTREE_DAYS_MIN,
 } from './rules/thresholds.ts';
-export { scan } from './scanner.ts';
+export { scan, SKIPPED_FOLDER_ID } from './scanner.ts';
 export type { Finding, ScanHooks, ScanProblem, ScanReport } from './scanner.ts';
 export { forkMeasureWorker } from './measure/fork.ts';
+// Scans in a process of their own, which a folder macOS never answers for cannot hold up for good.
+export { forkScanProcess } from './scan-process/fork.ts';
+export { localScanRunner, processScanRunner } from './scan-process/runner.ts';
+export type { ScanRunner } from './scan-process/runner.ts';
+export type { AgainOutcome, JobContext, JobProgress } from './scan-process/job.ts';
 export type { SpawnMeasureWorker } from './measure/protocol.ts';
 
 // The system probe: processes, tools, open files, snapshots.

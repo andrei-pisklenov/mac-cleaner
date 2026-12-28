@@ -1,11 +1,11 @@
 // "Install macOS <name>.app" in the Applications folders. Report only: the app lies outside the
 // home folder (the scanner offers paths there only in the System list) and usually belongs to
 // root, so the user removes it in Finder. Evidence: section 29.
-import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 
 import { formatBytes } from '../../measure/size.ts';
 import { isStrictlyInside, tildify } from '../../paths.ts';
+import { readdir } from '../../reads.ts';
 import { appFolders, isRealFolder, measureFor } from '../helpers.ts';
 import { EVIDENCE } from '../sources.ts';
 import type { Candidate, Rule, RuleOutcome, ScanContext } from '../types.ts';

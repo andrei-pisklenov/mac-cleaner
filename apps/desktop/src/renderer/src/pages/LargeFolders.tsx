@@ -16,7 +16,7 @@ import type { Sort, SortKey } from '../model/dates.ts';
 import { formatBytes, formatSize, formatWhen, plural } from '../model/format.ts';
 import { orderedFolders } from '../model/largeFolders.ts';
 import { LIST_TITLE } from '../model/lists.ts';
-import { largeProgressText, progressText } from '../model/progress.ts';
+import { largeProgressText, progressText, waitingText } from '../model/progress.ts';
 import type { ScanControl } from '../model/scan.ts';
 
 export type LargeFoldersState =
@@ -243,6 +243,9 @@ export function LargeFolders({ state, setState, report, scan, sort, onSort, onOp
                 </div>
               )}
           <span className="muted small num">{largeProgressText(state.progress)}</span>
+          {state.progress?.waitingFor != null && (
+            <span className="muted small" data-testid="large-waiting">{waitingText(state.progress.waitingFor)}</span>
+          )}
         </div>
       )}
 
@@ -291,6 +294,11 @@ export function LargeFolders({ state, setState, report, scan, sort, onSort, onOp
                     </>
                   )}
             </div>
+            {shown.skipped.length > 0 && (
+              <p className="muted small large-skipped" data-testid="large-skipped">
+                {`Skipped because macOS did not answer: ${shown.skipped.join(', ')}. Sizes here are without ${shown.skipped.length === 1 ? 'it' : 'them'}.`}
+              </p>
+            )}
             <div className="list-head">
               <span className="grow" />
               <SortHeader sort={sort} onSort={onSort} />

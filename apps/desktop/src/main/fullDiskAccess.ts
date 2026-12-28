@@ -52,7 +52,40 @@ async function runProbe(probe: Probe): Promise<ProbeOutcome> {
   }
 }
 
-export async function checkFullDiskAccess(home: string): Promise<FullDiskAccess> {
-  const outcomes = await Promise.all(fullDiskAccessProbes(home).map(runProbe));
-  return classifyProbes(outcomes);
+/** How long the check may take; macOS answers in milliseconds unless something holds it up. */
+const LIMIT_MS = 5_000;
+
+let running: Promise<FullDiskAccess> | null = null;
+
+/**
+ * Tries the places one after the other until one can be read. When macOS does not answer in time the
+ * access is unknown, and no second check starts until that one ends: each read held up keeps one of
+ * the main process's four file threads.
+ */
+export async function checkFullDiskAccess(
+  home: string,
+  limitMs = LIMIT_MS,
+  probe: (place: Probe) => Promise<ProbeOutcome> = runProbe,
+): Promise<FullDiskAccess> {
+  running ??= (async () => {
+    const outcomes: ProbeOutcome[] = [];
+    for (const place of fullDiskAccessProbes(home)) {
+      outcomes.push(await probe(place));
+      if (outcomes.at(-1) === 'ok') {
+        break;
+      }
+    }
+    return classifyProbes(outcomes);
+  })().finally(() => {
+    running = null;
+  });
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<FullDiskAccess>((resolve) => {
+    timer = setTimeout(resolve, limitMs, 'unknown');
+  });
+  try {
+    return await Promise.race([running, late]);
+  } finally {
+    clearTimeout(timer);
+  }
 }

@@ -29,7 +29,13 @@ export const coreRemoval: RemovalPort = {
   removeFindings: async (request) => {
     const { ctx, report } = request;
     const result = await removeFindings(
-      { ctx, rules: request.rules, report, retentionDays: RETENTION_DAYS },
+      {
+        ctx,
+        rules: request.rules,
+        report,
+        retentionDays: RETENTION_DAYS,
+        ...(request.findAgain === undefined ? {} : { findAgain: request.findAgain }),
+      },
       { findingIds: request.ids, mode: request.mode },
     );
     const where = new Map(report.findings.map((f) => [f.id, f.displayPath ?? f.id]));

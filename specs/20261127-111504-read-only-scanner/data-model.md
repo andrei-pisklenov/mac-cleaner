@@ -77,3 +77,4 @@ thresholds and `systemRoot` as the scan, or the rule's re-check finds something 
 
 Per folder: device, inode, `ctimeNs`, whether it was listed within 2 s of its last change
 (`racy`), and what it held. Kept for one home at a time; dropped when a walk is cut off.
+The app keeps it as text between two scan processes (`exportProjectWalk`).

@@ -1,7 +1,7 @@
-import { readdir, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 
 import { formatNumber } from '../../format.ts';
+import { readdir, readFile, stat } from '../../reads.ts';
 import { blockWhileRunning, isMissingError, isRealFolder, perScan, plural, resolveToolLocation } from '../helpers.ts';
 import { EVIDENCE } from '../sources.ts';
 import type { Candidate, Rule, ScanContext } from '../types.ts';

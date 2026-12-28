@@ -73,10 +73,16 @@ const NO_CHILD_PROCESS_SYNTAX = [
 const CHILD_PROCESS_FILES = {
   // The program runner of the system probe (ps, lsof, mdfind, mdls, plutil, tmutil, hdiutil, sw_vers,
   // lsregister, the rules' tool queries) and of the desktop app's free-space reading (osascript, for
-  // the space macOS can free), the forked measure workers, and the forked deleting process of a purge, which walks a
-  // stored entry with process.chdir (specs/20261220-225901-purge-never-follows-links/). It only
-  // starts the process; the walk that deletes is in removal/delete-walk.ts.
-  core: ['packages/core/src/system/run-program.ts', 'packages/core/src/measure/fork.ts', 'packages/core/src/removal/delete-fork.ts'],
+  // the space macOS can free), the forked measure workers and scan process, and the forked
+  // deleting process of a purge, which walks a stored entry with process.chdir
+  // (specs/20261220-225901-purge-never-follows-links/). It only starts the process; the walk that
+  // deletes is in removal/delete-walk.ts.
+  core: [
+    'packages/core/src/system/run-program.ts',
+    'packages/core/src/measure/fork.ts',
+    'packages/core/src/scan-process/fork.ts',
+    'packages/core/src/removal/delete-fork.ts',
+  ],
   // The probe's test starts processes that hold a file open; the lock test starts a second process
   // that takes a run's lock; the data files test makes named pipes with /usr/bin/mkfifo (Node
   // cannot), so a read that would wait on one fails (specs/20261221-122204-data-files-no-links/).
@@ -94,6 +100,7 @@ const CHILD_PROCESS_FILES = {
     'apps/desktop/e2e/guard.spec.ts',
     'apps/desktop/e2e/list-sections.spec.ts',
     'apps/desktop/e2e/review-refresh.spec.ts',
+    'apps/desktop/e2e/stuck-folder.spec.ts',
   ],
 };
 
@@ -119,6 +126,29 @@ const NO_HOME_SYNTAX = [
   { selector: 'MemberExpression[object.name="process"][property.name="env"]', message: CORE_HOME_MESSAGE },
   { selector: 'CallExpression[callee.property.name=/^(homedir|userInfo)$/]', message: CORE_HOME_MESSAGE },
 ];
+
+// A scan's reads go through reads.ts, which gives up on a folder macOS never answers for. A direct
+// read would wait for ever (specs/20261228-144920-home-disk-map/).
+const LIMITED_READS_MESSAGE = 'Import reads from reads.ts (or realPath from realpath.ts): it skips folders macOS does not answer for.';
+const NO_UNLIMITED_READS = ['fs', 'node:fs', 'fs/promises', 'node:fs/promises'].map((name) => ({
+  name,
+  importNames: [
+    'access',
+    'createReadStream',
+    'exists',
+    'lstat',
+    'open',
+    'opendir',
+    'read',
+    'readFile',
+    'readdir',
+    'readlink',
+    'stat',
+    'statfs',
+  ].flatMap((read) => [read, `${read}Sync`]).concat('realpath', 'promises'),
+  message: LIMITED_READS_MESSAGE,
+}));
+const LIMITED_READS_FILES = ['packages/core/src/reads.ts', 'packages/core/src/realpath.ts'];
 
 // The two restriction rules for one area. Flat config replaces a rule's options instead of merging
 // them, so each block lists all of its own restrictions.
@@ -190,6 +220,17 @@ export default defineConfig(
     ignores: ['**/*.test.ts', 'packages/core/src/testing/**'],
     rules: restrictions({
       imports: [...NO_DELETE_IMPORTS, ...NO_HOME_IMPORTS, ...NO_CHILD_PROCESS_IMPORTS],
+      syntax: [...NO_DELETE_SYNTAX, ...NO_HOME_SYNTAX, ...NO_CHILD_PROCESS_SYNTAX],
+    }),
+  },
+
+  // The same area, except the two files that wrap the reads. The removal module checks one item at a
+  // time in the caller's process and keeps its own reads (its block follows).
+  {
+    files: ['packages/core/src/**/*.ts'],
+    ignores: ['**/*.test.ts', 'packages/core/src/testing/**', '**/test-context.ts', ...LIMITED_READS_FILES],
+    rules: restrictions({
+      imports: [...NO_DELETE_IMPORTS, ...NO_HOME_IMPORTS, ...NO_CHILD_PROCESS_IMPORTS, ...NO_UNLIMITED_READS],
       syntax: [...NO_DELETE_SYNTAX, ...NO_HOME_SYNTAX, ...NO_CHILD_PROCESS_SYNTAX],
     }),
   },

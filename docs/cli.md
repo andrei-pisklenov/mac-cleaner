@@ -212,6 +212,7 @@ values; the messages of rules that failed (`errors`) are included with the home 
     }
   ],
   "notChecked": [{ "ruleId": "…", "message": "…" }],   // could not look (permission, tool missing)
+                                                        // "skipped-folder": macOS did not answer for that folder
   "errors": [{ "ruleId": "…", "message": "…" }]        // refused or failed rules: please report
 }
 ```

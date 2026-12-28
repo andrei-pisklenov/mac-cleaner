@@ -1,9 +1,9 @@
 // What may stop a project's node_modules from coming back with a plain install. Reads only the
 // names it needs from config files: they also hold registry tokens, which never leave here.
-import { lstat, readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { createLimiter } from '../../../limit.ts';
+import { lstat, readdir, readFile } from '../../../reads.ts';
 
 const PUBLIC_REGISTRY = /^https?:\/\/registry\.(npmjs\.org|yarnpkg\.com|npmjs\.com)\/?$/i;
 

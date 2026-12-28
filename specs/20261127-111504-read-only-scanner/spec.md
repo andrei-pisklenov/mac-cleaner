@@ -143,6 +143,9 @@ reports field by field.
 
 - A rule is stopped by a protected folder: not checked, with a hint that Full Disk Access may help.
 - A found folder cannot be measured: that item is not checked; the rest of the rule is reported.
+- macOS never answers for a folder: the scan names it while it waits, skips it after 20 seconds and
+  goes on ([Home, story 1](../20261228-144920-home-disk-map/spec.md)). A rule that met it offers nothing, because a failed look can
+  read as "not there".
 - Two rules share an ID: the scan refuses to start.
 - A rule proposes its own folder, not something inside it: refused.
 - A tool command item has no path: it is reported with the size the tool states (0 when unknown).
@@ -195,13 +198,17 @@ reports field by field.
   in the home folder, with a timeout, and without letting a package manager's launcher download
   anything. A tool that did not finish by itself MUST count as failed.
 - **FR-015**: A catch-all rule MUST leave every folder another rule speaks for to that rule.
-- **FR-016**: The scan MUST report progress per rule and stop promptly when cancelled.
+- **FR-016**: The scan MUST report progress per rule and stop within 1 second when cancelled, also
+  while macOS does not answer for a folder. Such a folder MUST be skipped, named as not checked and
+  never offered ([Home](../20261228-144920-home-disk-map/spec.md) FR-001 to FR-006).
 - **FR-017**: Parallel measuring MUST give exactly the results of measuring one folder at a time;
   what a measuring process found partly unreadable or could not read MUST be measured again in the
-  main process; if a process fails, the rest MUST be measured in the main process.
+  scan process, except a folder macOS did not answer for; if a process fails, the rest MUST be
+  measured in the scan process.
 - **FR-018**: A repeated walk of the same home MUST read again every folder whose identity or
   change time differs, and MUST NOT reuse folders changed within 2 seconds of its start,
-  unreadable folders or cut-off walks. The walk MUST be kept in memory only.
+  unreadable folders or cut-off walks. The walk MUST be kept in memory only;
+  the app hands it from one scan process to the next.
 - **FR-019**: The app and the command line MUST use the same rules. Every rule MUST link an
   existing evidence section, and the generated rule list MUST match the rules.
 - **FR-020** (2026-12-19, [custom rules](../20261219-185945-custom-rules/spec.md)): The rules MUST
@@ -241,7 +248,8 @@ reports field by field.
   files, 3.2 to 3.3 s (from 4.7 to 6.9 s); a home with 11.4 million files measured, 113 to 115 s
   (from 173 to 177 s).
 - **SC-006**: Reusing the project walk made a repeated walk of 89,143 folders take 0.55 s instead
-  of 6.3 s (reference value, 2026-12-04), with the same findings.
+  of 6.3 s (reference value, 2026-12-04), with the same findings. Handing the walk to a new scan
+  process adds to that: about 0.4 s on a fake home with 23,000 folders (2026-12-28).
 
 ## Assumptions
 

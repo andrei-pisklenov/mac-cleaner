@@ -1,8 +1,8 @@
 import { statfs } from 'node:fs/promises';
 import path from 'node:path';
 
-import { isStrictlyInside, measureTree, realPath, retotal, scrubHome, tildify } from '@mac-cleaner/core';
-import type { Finding, FolderNode, ScanReport } from '@mac-cleaner/core';
+import { isStrictlyInside, retotal, scrubHome, tildify } from '@mac-cleaner/core';
+import type { Finding, FolderNode, ScanReport, ScanRunner } from '@mac-cleaner/core';
 
 import type { LargeFolderEntryView, LargeFoldersProgress, LargeFoldersResult, LargeFolderView } from '../shared/api.ts';
 import { expectedEntries, inodesUsed, TimeLeftEstimator } from './timeLeft.ts';
@@ -11,7 +11,12 @@ import type { WalkCount } from './walkCountStore.ts';
 interface LargeFoldersOptions {
   home: string;
   /** The scan service: the latest report (with exclusions applied) links folders to findings. */
-  scanner: { readonly busy: boolean; readonly latestReport: ScanReport | null };
+  scanner: {
+    readonly busy: boolean;
+    readonly latestReport: ScanReport | null;
+    /** Walks run where the scans run: in a process of their own in the app. */
+    readonly runner: Pick<ScanRunner, 'measureTree'>;
+  };
   /** Levels measured per walk; deeper folders are measured when opened. */
   depth?: number;
   /**
@@ -50,6 +55,8 @@ interface ViewContext {
   /** Findings with a path, or null before the first scan. */
   findings: readonly Finding[] | null;
   measuredAt: string;
+  /** Folders macOS did not answer for in the latest walks: real paths. */
+  skipped: readonly string[];
 }
 
 function entryView(node: FolderNode, context: ViewContext): LargeFolderEntryView {
@@ -98,6 +105,9 @@ function largeFolderView(node: FolderNode, context: ViewContext): LargeFolderVie
     looseFiles: { items: node.ownFiles, bytes: node.ownBytes },
     measuredAt: context.measuredAt,
     scanned: context.findings !== null,
+    skipped: context.skipped
+      .filter((p) => p === node.path || isStrictlyInside(p, node.path))
+      .map((p) => tildify(p, context.home)),
   };
 }
 
@@ -114,6 +124,8 @@ export class LargeFoldersService {
   /** The latest measured node of each folder, by real path. */
   private readonly nodes = new Map<string, FolderNode>();
   private readonly measured = new WeakMap<FolderNode, string>();
+  /** Folders macOS did not answer for, as the latest walk of each place found them. */
+  private skipped: readonly string[] = [];
   /** The disk's used inodes when the walk that measured a node started, and that walk's speed. */
   private readonly walkFacts = new WeakMap<FolderNode, WalkFacts>();
 
@@ -198,6 +210,7 @@ export class LargeFoldersService {
       idFor: (p) => this.idFor(p),
       findings: report === null ? null : report.findings.filter((f) => f.path !== undefined),
       measuredAt: this.measured.get(node) ?? new Date().toISOString(),
+      skipped: this.skipped,
     });
   }
 
@@ -228,10 +241,6 @@ export class LargeFoldersService {
     const controller = new AbortController();
     this.running = controller;
     try {
-      // The folder must still be what was measured: same real path, not replaced by a link.
-      if (await realPath(target) !== target) {
-        return { status: 'failed', message: 'This folder moved or changed. Measure again from Home.' };
-      }
       const clock = this.options.clock ?? (() => performance.now());
       const started = clock();
       const previous = await this.previousCount(target);
@@ -240,16 +249,34 @@ export class LargeFoldersService {
         ? new TimeLeftEstimator(null)
         : new TimeLeftEstimator(expectedEntries(previous, inodes), previous.rate);
       // At once, so the window shows the filling bar from the start when the count is known.
-      onProgress({ files: 0, folders: 0, bytes: 0, elapsedMs: 0, ...estimator.update(0, 0) });
-      const tree = await measureTree(target, {
+      let counts = { files: 0, folders: 0, bytes: 0 };
+      let waitingFor: string | null = null;
+      onProgress({ ...counts, elapsedMs: 0, waitingFor, ...estimator.update(0, 0) });
+      const tell = (): void => {
+        const elapsedMs = Math.max(0, clock() - started);
+        onProgress({ ...counts, elapsedMs, waitingFor, ...estimator.update(elapsedMs, counts.files + counts.folders) });
+      };
+      // The walk also checks that the folder is still what was measured, not replaced by a link.
+      const { tree, skipped } = await this.options.scanner.runner.measureTree(target, {
         home: this.options.home,
-        signal: controller.signal,
         ...(this.options.depth === undefined ? {} : { depth: this.options.depth }),
+      }, {
+        signal: controller.signal,
         onProgress: (progress) => {
-          const elapsedMs = Math.max(0, clock() - started);
-          onProgress({ ...progress, elapsedMs, ...estimator.update(elapsedMs, progress.files + progress.folders) });
+          if (progress.phase === 'tree') {
+            counts = { files: progress.files, folders: progress.folders, bytes: progress.bytes };
+            tell();
+          }
+        },
+        onWaiting: (folder) => {
+          waitingFor = folder === null ? null : tildify(folder, this.options.home);
+          tell();
         },
       });
+      this.skipped = [
+        ...this.skipped.filter((p) => p !== target && !isStrictlyInside(p, target)),
+        ...skipped,
+      ];
       // In the same clock and units as the estimate's own speed.
       const ms = Math.round(clock() - started);
       const entries = tree.files + tree.folders;

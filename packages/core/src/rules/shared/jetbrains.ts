@@ -1,10 +1,10 @@
 // Which JetBrains IDE versions are installed, read from each app's product-info.json, and which
 // copies the JetBrains Toolbox only keeps for rollback. Both JetBrains cache rules and the app
 // inventory use it.
-import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { findApps } from '../../apps/folders.ts';
+import { readdir, readFile } from '../../reads.ts';
 import { appFolders, isRealFolder, perScan } from '../helpers.ts';
 import type { ScanContext } from '../types.ts';
 

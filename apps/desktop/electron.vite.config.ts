@@ -36,10 +36,15 @@ function contentSecurityPolicy(): Plugin {
 export default defineConfig({
   main: {
     build: {
-      // The measuring processes the scanner starts and the deleting process of a purge
+      // The scan process, the measuring processes it uses and the deleting process of a purge
       // (utilityProcess) run their own entries.
       rolldownOptions: {
-        input: { index: 'src/main/index.ts', measureWorker: 'src/main/measureWorker.ts', deleteWorker: 'src/main/deleteWorker.ts' },
+        input: {
+          index: 'src/main/index.ts',
+          scanWorker: 'src/main/scanWorker.ts',
+          measureWorker: 'src/main/measureWorker.ts',
+          deleteWorker: 'src/main/deleteWorker.ts',
+        },
       },
     },
   },

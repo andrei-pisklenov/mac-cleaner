@@ -43,3 +43,8 @@ export function largeProgressText(progress: LargeFoldersProgress | null): string
   }
   return progress.fraction === null ? `${counts} · ${elapsedText(progress.elapsedMs)} so far` : counts;
 }
+
+/** Shown while macOS holds up a folder: the work goes on by itself, so it says what happens next. */
+export function waitingText(folder: string): string {
+  return `Waiting for macOS to answer for ${folder}. If it does not, this folder is skipped. If macOS asks for permission, answer it first.`;
+}

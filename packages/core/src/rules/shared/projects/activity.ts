@@ -1,9 +1,9 @@
 // When a project was last worked on: its own files, its last install, its git index.
 import type { Dirent } from 'node:fs';
-import { lstat, readdir } from 'node:fs/promises';
 import path from 'node:path';
 
 import { createLimiter } from '../../../limit.ts';
+import { lstat, readdir } from '../../../reads.ts';
 import type { GitInfo } from './git.ts';
 
 /** Files package managers write into node_modules at the end of an install. */

@@ -2,11 +2,12 @@
 // these tools questions (`docker system df`, `uv cache dir`, `pnpm store path`) and the removal
 // module runs their clean commands, both from these fixed paths only: no shell, no PATH lookup.
 // Keeping them in one file gives one list to review.
-import { readdirSync } from 'node:fs';
 import path from 'node:path';
 
+import { readdir } from '../../reads.ts';
+
 /** The places a tool is looked for, in order; the first one that can run is used. */
-export type ToolCandidates = (home: string) => string[];
+export type ToolCandidates = (home: string) => string[] | Promise<string[]>;
 
 /**
  * The tools whose clean commands a rule may run. The removal module needs a location list for
@@ -16,7 +17,7 @@ export const COMMAND_TOOLS = ['docker', 'uv', 'pnpm'] as const;
 export type CommandTool = typeof COMMAND_TOOLS[number];
 
 /** Where Docker's CLI is installed by Docker Desktop and Homebrew. */
-export const dockerCandidates: ToolCandidates = (home) => [
+export const dockerCandidates = (home: string): string[] => [
   '/usr/local/bin/docker',
   '/opt/homebrew/bin/docker',
   path.join(home, '.docker', 'bin', 'docker'),
@@ -47,13 +48,13 @@ function byVersionDescending(a: string, b: string): number {
 /**
  * Where pnpm is installed: its standalone installer, Homebrew, and the Node versions of nvm (npm
  * and corepack put it next to `node`; the runner puts that folder first on PATH, so the shim finds
- * its `node`). Synchronous like the other lists: the removal module reads them without awaiting.
+ * its `node`).
  */
-export const pnpmCandidates: ToolCandidates = (home) => {
+export const pnpmCandidates = async (home: string): Promise<string[]> => {
   const nvm = path.join(home, '.nvm', 'versions', 'node');
   let versions: string[] = [];
   try {
-    versions = readdirSync(nvm).filter((name) => /^v\d+\.\d+\.\d+$/.test(name)).sort(byVersionDescending);
+    versions = (await readdir(nvm)).filter((name) => /^v\d+\.\d+\.\d+$/.test(name)).sort(byVersionDescending);
   } catch {
     // No nvm: nothing to add.
   }

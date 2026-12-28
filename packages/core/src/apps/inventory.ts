@@ -1,6 +1,5 @@
 // The app inventory: each installed app with the data it keeps in the home folder, and how sure each
 // match is. Only reads; removing an app is in removal/apps.ts (specs/20261127-152045-app-inventory/).
-import { access, lstat, readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { deniedReason } from '../deny.ts';
@@ -10,6 +9,7 @@ import { createLimiter } from '../limit.ts';
 import { measure } from '../measure/measure.ts';
 import { isStrictlyInside, tildify } from '../paths.ts';
 import { privacyProtectedPlace } from '../privacy-places.ts';
+import { access, lstat, readdir, readFile } from '../reads.ts';
 import { realPathOrNull } from '../realpath.ts';
 import { installedJetBrainsVersions } from '../rules/shared/jetbrains.ts';
 import type { ScanContext } from '../rules/types.ts';
@@ -365,6 +365,26 @@ export async function inventoryApp(ctx: ScanContext, appPath: string, facts: Inv
     dataNewestChange: newest > 0 ? new Date(newest).toISOString() : null,
     parts,
   };
+}
+
+/** What the removal of an app looks at again, right before anything moves. */
+export interface FreshApp {
+  entry: AppEntry;
+  /** False when the running apps could not be listed. */
+  runningKnown: boolean;
+  /** Every bundle the app's cask links to, this one included. */
+  caskBundles: string[];
+}
+
+export async function freshApp(
+  ctx: ScanContext,
+  appPath: string,
+  caskroomRoots?: readonly string[],
+): Promise<FreshApp> {
+  const facts = await inventoryFacts(ctx, caskroomRoots);
+  const entry = await inventoryApp(ctx, appPath, facts);
+  const caskBundles = entry.homebrewCask === null ? [] : [...facts.casks.bundles.get(entry.homebrewCask) ?? []];
+  return { entry, runningKnown: facts.running !== null, caskBundles };
 }
 
 export interface InventoryOptions {

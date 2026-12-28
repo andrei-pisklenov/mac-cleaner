@@ -114,12 +114,15 @@ export async function removeCommand(env: CliEnv, args: Args): Promise<number> {
   let outcome: RemovalOutcome = { runId: null, moved: [], deleted: [], skipped: [] };
   if (check.ids.length > 0) {
     // A fresh context for the removal: the module must not reuse what the scan cached.
+    const ctx = env.scanContext(thresholds);
+    const { runner } = env;
     const removed = await env.removal.removeFindings({
       report: fresh,
       rules: env.rules,
       ids: check.ids,
       mode: plan.mode,
-      ctx: env.scanContext(thresholds),
+      ctx,
+      ...(runner === undefined ? {} : { findAgain: (ids) => runner.findAgain(ids, ctx) }),
     });
     outcome = scrubDeep(removed, env.home);
   }

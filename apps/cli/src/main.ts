@@ -6,7 +6,8 @@ import os from 'node:os';
 
 import {
   createMacSystemProbe,
-  forkMeasureWorker,
+  forkScanProcess,
+  processScanRunner,
   readExclusions,
   realPath,
   RULES,
@@ -43,8 +44,8 @@ async function main(argv: readonly string[]): Promise<number> {
       rules: RULES,
       rulesVersion: RULES_VERSION,
       listApps: (ctx) => scanApps(ctx),
-      // Project folders are measured in separate Node processes (core's measure/worker.ts), several at once.
-      scanHooks: { spawnMeasureWorker: forkMeasureWorker },
+      // Scans run in a Node process of their own, which measures project folders in several more.
+      runner: processScanRunner({ spawn: () => forkScanProcess(process.env['TZ']) }),
       exclusions: () => readExclusions(home),
       removal: coreRemoval,
       cli: 'yarn mac-cleaner',

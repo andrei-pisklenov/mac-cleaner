@@ -1,4 +1,3 @@
-import { lstat, readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { defaultAppFolders } from '../apps/folders.ts';
@@ -7,6 +6,7 @@ import { formatNumber, plural } from '../format.ts';
 import { measure } from '../measure/measure.ts';
 import type { Measurement } from '../measure/measure.ts';
 import { expandHome, isStrictlyInside, tildify } from '../paths.ts';
+import { lstat, readdir, readFile, rememberReads } from '../reads.ts';
 import { realPathOrNull } from '../realpath.ts';
 import type { ProcessInfo } from '../system/probe.ts';
 import { DAY_MS } from '../time.ts';
@@ -196,7 +196,7 @@ export async function toolReportedFolder(
   },
 ): Promise<{ status: 'ok'; path: string } | Exclude<RuleOutcome, { status: 'found' }>> {
   const { tool, folder: noun } = options;
-  const result = await ctx.system.runTool(options.candidates(ctx.home), options.args, options.timeoutMs);
+  const result = await ctx.system.runTool(await options.candidates(ctx.home), options.args, options.timeoutMs);
   if (result === null) {
     return await isRealFolder(options.usual)
       ? { status: 'not-checked', reason: `${tool}'s ${noun} exists, but the ${tool} command was not found where Mac Cleaner looks for it` }
@@ -315,16 +315,19 @@ export function executableNamed(...names: string[]): (proc: ProcessInfo) => bool
   return (proc) => names.includes(path.basename(proc.executable));
 }
 
-/** Memoises one value per scan context, so roots() and find() agree on a location. */
+/**
+ * Memoises one value per scan context, so roots() and find() agree on a location. A value that met a
+ * folder macOS did not answer for counts as incomplete for every rule that uses it (rememberReads).
+ */
 export function perScan<T>(compute: (ctx: ScanContext) => Promise<T>): (ctx: ScanContext) => Promise<T> {
-  const cache = new WeakMap<ScanContext, Promise<T>>();
+  const cache = new WeakMap<ScanContext, () => Promise<T>>();
   return (ctx) => {
     let value = cache.get(ctx);
     if (value === undefined) {
-      value = compute(ctx);
+      value = rememberReads(compute(ctx));
       cache.set(ctx, value);
     }
-    return value;
+    return value();
   };
 }
 

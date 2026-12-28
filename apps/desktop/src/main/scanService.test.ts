@@ -256,3 +256,40 @@ describe('ScanService problem messages', () => {
     expect(service.reportView()?.errors.map((e) => e.message)).toEqual(['cannot read ~']);
   });
 });
+
+describe('a folder macOS does not answer for', () => {
+  it('shows what the scan waits for, and lists the folder as not checked', async () => {
+    const home = await makeTempDir();
+    const report = {
+      version: 1 as const,
+      startedAt: '2026-12-28T10:00:00.000Z',
+      finishedAt: '2026-12-28T10:01:00.000Z',
+      findings: [],
+      notChecked: [{ ruleId: 'skipped-folder', message: '~/stuck: macOS did not answer within 20 seconds' }],
+      nothingFound: [],
+      errors: [],
+    };
+    const never = (): Promise<never> => Promise.reject(new Error('not used'));
+    const service = testScanner(home, {
+      runner: {
+        findAgain: never,
+        appAgain: never,
+        measureTree: never,
+        scan: (_ids, _context, _apps, hooks) => {
+          hooks?.onProgress?.({ phase: 'rules', done: 1, total: 40, ruleId: 'package-caches/npm' });
+          hooks?.onWaiting?.(path.join(home, 'stuck'));
+          hooks?.onWaiting?.(null);
+          return Promise.resolve({ report, apps: [] });
+        },
+      },
+    });
+    const seen: unknown[] = [];
+    const result = await service.run((progress) => seen.push(progress));
+    expect(seen).toEqual([null, '~/stuck', null].map((waitingFor) => (
+      { phase: 'rules', done: 1, total: 40, current: 'npm cache', waitingFor }
+    )));
+    expect(result.status === 'done' && result.report.notChecked).toEqual([
+      { ruleId: 'skipped-folder', ruleTitle: 'Skipped folder', message: '~/stuck: macOS did not answer within 20 seconds' },
+    ]);
+  });
+});

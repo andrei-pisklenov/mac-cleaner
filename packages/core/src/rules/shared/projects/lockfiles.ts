@@ -1,8 +1,8 @@
 // Which lockfile installs a project: its own, or a workspace root's above it.
-import { lstat, readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { isStrictlyInside } from '../../../paths.ts';
+import { lstat, readFile } from '../../../reads.ts';
 
 /** Lockfiles of npm, Yarn, pnpm and Bun, in the order they are reported. */
 const LOCKFILES = [

@@ -5,8 +5,8 @@ import { access, constants, lstat } from 'node:fs/promises';
 import path from 'node:path';
 
 import { defaultAppFolders } from '../apps/folders.ts';
-import { inventoryApp, inventoryFacts } from '../apps/inventory.ts';
-import type { AppEntry, AppPart } from '../apps/inventory.ts';
+import { freshApp } from '../apps/inventory.ts';
+import type { AppEntry, AppPart, FreshApp } from '../apps/inventory.ts';
 import { checkCandidatePath } from '../candidate-path.ts';
 import { measure } from '../measure/measure.ts';
 import { isInUse } from '../paths.ts';
@@ -47,6 +47,11 @@ export interface AppRemovalEnvironment {
    * The inventory that listed the app must have used the same ones, or the app reads as changed.
    */
   caskroomRoots?: readonly string[];
+  /**
+   * Takes the fresh look at the app in a scan process (the app does), so a folder macOS does not
+   * answer for cannot hold up the removal for good. Without it, the look is taken here.
+   */
+  lookAgain?: (appPath: string) => Promise<FreshApp>;
 }
 
 export interface AppRemovalResult {
@@ -239,12 +244,12 @@ async function removeAppChecked(
   }
 
   // A fresh look at the app: same bundle, same version, same Homebrew cask, not running.
-  const facts = await inventoryFacts(ctx, env.caskroomRoots);
+  const look = await (env.lookAgain ?? ((appPath) => freshApp(ctx, appPath, env.caskroomRoots)))(scanned.path);
   const unknownRunning = `Could not check whether ${scanned.name} is running, so nothing was removed`;
-  if (facts.running === null) {
+  if (!look.runningKnown) {
     return kept(unknownRunning);
   }
-  const fresh = await inventoryApp(ctx, scanned.path, facts);
+  const fresh = look.entry;
   // Origin and cask decide the route the dialog promised (brew uninstall for a Homebrew app, else
   // the Trash), so a cask that appeared or went away counts as a change too.
   if (fresh.bundleId !== scanned.bundleId || fresh.version !== scanned.version
@@ -265,7 +270,7 @@ async function removeAppChecked(
     // Every bundle the cask links to, also one another cask links to as well. Only bundles still
     // there count: a link left over in an old version folder names nothing.
     const others: string[] = [];
-    for (const bundle of facts.casks.bundles.get(brewCask) ?? []) {
+    for (const bundle of look.caskBundles) {
       if (bundle !== scanned.path && await lstat(bundle).then(() => true, () => false)) {
         others.push(path.basename(bundle, '.app'));
       }

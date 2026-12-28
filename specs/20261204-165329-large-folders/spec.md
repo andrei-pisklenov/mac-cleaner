@@ -187,6 +187,9 @@ rise unless the estimate stays two steps higher for 10 seconds, and "almost done
 - **FR-019**: The count, used file count and duration of the last walk of the home folder MUST be
   kept across restarts as numbers only, without any path or name.
 - **FR-020**: The user MUST be able to stop a walk; the view then shows what it showed before.
+- **FR-021**: A folder macOS does not answer for MUST be named while the walk waits, skipped after 20
+  seconds and named in the view, whose sizes then are lower bounds
+  ([Home](../20261228-144920-home-disk-map/spec.md) FR-001 to FR-006).
 
 ### Key Entities
 

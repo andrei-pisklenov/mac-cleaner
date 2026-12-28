@@ -2,7 +2,7 @@
 // the core removal module (packages/core/src/removal/); tests pass a recording fake or the real
 // module on a fake home.
 import { DEFAULT_RETENTION_DAYS } from '@mac-cleaner/core';
-import type { ItemGroup, ItemState, RemovalMode, Rule, ScanContext, ScanReport } from '@mac-cleaner/core';
+import type { AskAgain, ItemGroup, ItemState, RemovalMode, Rule, ScanContext, ScanReport } from '@mac-cleaner/core';
 
 /** Items go to quarantine and can be restored for this many days. The CLI has no setting for it. */
 export const RETENTION_DAYS = DEFAULT_RETENTION_DAYS;
@@ -17,6 +17,8 @@ export interface RemovalRequest {
   mode: RemovalMode;
   /** A fresh context (fresh system probe), never the one the scan used. */
   ctx: ScanContext;
+  /** Runs the rules again in a scan process; without it, in this process. */
+  findAgain?: AskAgain;
 }
 
 export interface MovedItem {

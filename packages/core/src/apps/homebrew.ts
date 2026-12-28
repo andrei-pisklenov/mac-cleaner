@@ -2,8 +2,8 @@
 // the remove dialog's "Homebrew uninstalls it") and app removal use this one check, so what the
 // window promises and what removal does agree. One exception: removal refuses a cask that installed
 // other apps too, which `brew uninstall --cask` would remove with it.
-import { readdir, readlink } from 'node:fs/promises';
 import path from 'node:path';
+import { readdir, readlink } from '../reads.ts';
 
 /** Where Homebrew keeps its casks: Apple silicon, then Intel. */
 export const CASKROOMS: readonly string[] = ['/opt/homebrew/Caskroom', '/usr/local/Caskroom'];

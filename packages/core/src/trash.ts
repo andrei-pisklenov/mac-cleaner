@@ -1,9 +1,9 @@
 // The Trash's top level and its size, without changing anything: shared by the Trash rule
 // (rules/safe/trash.ts) and the app's sidebar line (apps/desktop/src/main/heldSpace.ts).
-import { readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 
 import { measure } from './measure/measure.ts';
+import { readdir, stat } from './reads.ts';
 
 /** Finder keeps its view settings here even in an empty Trash. */
 const IGNORED = new Set(['.DS_Store', '.localized']);

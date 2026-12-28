@@ -1,7 +1,7 @@
-import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { isStrictlyInside, tildify } from '../../paths.ts';
+import { readdir, readFile } from '../../reads.ts';
 import { blockWhileRunning, daysBefore, folderState, isMissingError, isRealFolder, perScan, resolveToolLocation, shortList } from '../helpers.ts';
 import { newestGitChange, newestOwnChange } from '../shared/projects/activity.ts';
 import { unreadableFoldersWarnings } from '../shared/projects/candidate.ts';
@@ -224,6 +224,9 @@ const outcomeFor = perScan(async (ctx: ScanContext): Promise<RuleOutcome> => {
   const discovery = await projectDiscovery(ctx);
   if (discovery.truncated) {
     return { status: 'not-checked', reason: 'The search for projects and their .nvmrc files stopped early' };
+  }
+  if (discovery.blocked) {
+    return { status: 'not-checked', reason: 'macOS did not answer for a folder that may hold a project with an .nvmrc file' };
   }
   // An .nvmrc in a folder the walk could not enter may ask for any version: every offered version
   // names those folders (without Full Disk Access, ~/Documents and ~/Desktop are always among them).

@@ -1,7 +1,6 @@
-import { realpath, realpathSync } from 'node:fs';
-import { promisify } from 'node:util';
+import { realpathSync } from 'node:fs';
 
-const realpathNative = promisify(realpath.native);
+import { realpathNative } from './reads.ts';
 
 /**
  * Real path with every symbolic link resolved and every name in its on-disk case.

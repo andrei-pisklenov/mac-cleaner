@@ -8,6 +8,7 @@ import path from 'node:path';
 import {
   createMacSystemProbe,
   ensureDataFolderSync,
+  processScanRunner,
   realPathSync,
   RULES,
   setDeleteProcess,
@@ -36,6 +37,7 @@ import { LargeFoldersService } from './largeFoldersService.ts';
 import { displayLocale, testRegion } from './locale.ts';
 import { spawnUtilityMeasureWorker, workerAnswers } from './measureProcess.ts';
 import { RemovalService } from './removalService.ts';
+import { spawnUtilityScanProcess } from './scanProcess.ts';
 import { ScanService } from './scanService.ts';
 import { SettingsStore } from './settings.ts';
 import {
@@ -220,8 +222,14 @@ void app.whenReady().then(async () => {
     uid: process.getuid?.() ?? -1,
     ownPid: process.pid,
     checkFullDiskAccess: fullDiskAccess,
-    // Project folders are measured in utility processes, several at once (measureProcess.ts).
-    spawnMeasureWorker: spawnUtilityMeasureWorker,
+    // Scans run in a utility process (scanProcess.ts), and project folders are measured in several
+    // more (measureProcess.ts), which only this process can start.
+    runner: processScanRunner({
+      spawn: spawnUtilityScanProcess,
+      spawnMeasureWorker: spawnUtilityMeasureWorker,
+      isolated: mode.isolated,
+      homeTools: mode.homeTools,
+    }),
     staleProjectDays: () => settings.value.staleProjectDays,
     staleWorktreeDays: () => settings.value.staleWorktreeDays,
     exclusions: () => settings.exclusions,
@@ -288,6 +296,9 @@ void app.whenReady().then(async () => {
   // Space freed outside the app (the Trash emptied in Finder) shows when the window comes back.
   app.on('browser-window-focus', spaceChanged);
   app.on('will-quit', () => {
+    // Ends their processes at once, also while macOS holds up a read.
+    scanner.cancel();
+    largeFolders.cancel();
     disk.dispose();
     held.dispose();
     trash.dispose();

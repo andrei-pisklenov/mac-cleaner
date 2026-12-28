@@ -97,6 +97,9 @@ sections 2, 3a, 4.1, 4.2 and 5.1. Dates are kept as the source stated them.
 
 ## Scan speed (2026-12-04)
 
+Since 2026-12-28 "the main process" below is the scan process
+([Home, sections 1 to 4](../20261228-144920-home-disk-map/research.md)).
+
 - **Measuring in separate processes.** The scanner measures the folders one rule found in up to
   six processes at once (half the cores, 2 to 6), each with 8 libuv threads. The CLI forks Node;
   the app starts Electron utility processes, because the packaged app refuses to run as plain Node

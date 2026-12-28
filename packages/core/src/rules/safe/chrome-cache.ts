@@ -1,6 +1,6 @@
-import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 
+import { readdir } from '../../reads.ts';
 import { blockWhileAppRunning, isRealFolder, plural } from '../helpers.ts';
 import { APPLE_LIBRARY_CACHES, EVIDENCE } from '../sources.ts';
 import type { Rule } from '../types.ts';

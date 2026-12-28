@@ -11,6 +11,7 @@ export {
 export { setDeleteProcess } from './delete-protocol.ts';
 export type { DeleteProcess, SpawnDeleteProcess } from './delete-protocol.ts';
 export type { AppRemovalEnvironment, AppRemovalRequest, AppRemovalResult } from './apps.ts';
+export type { AskAgain } from './find-again.ts';
 export { CONFIRM_WORD, removeFindings } from './guard.ts';
 export type { RemovalEnvironment, RemovalRequest, RequestMode } from './guard.ts';
 export { actionLogFile, DEFAULT_RETENTION_DAYS, isRunId, listRuns, quarantineRoot, readManifest } from './journal.ts';

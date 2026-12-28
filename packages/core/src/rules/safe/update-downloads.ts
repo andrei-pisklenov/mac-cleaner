@@ -1,7 +1,7 @@
-import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 
 import { isBundleId } from '../../apps/bundle-id.ts';
+import { readdir } from '../../reads.ts';
 import { appNameFor, blockWhileAppRunning, blockWhileRunning, isRealFolder, plural } from '../helpers.ts';
 import { APPLE_LIBRARY_CACHES, EVIDENCE } from '../sources.ts';
 import type { Candidate, Rule } from '../types.ts';

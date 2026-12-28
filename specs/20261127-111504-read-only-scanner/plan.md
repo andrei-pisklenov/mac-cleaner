@@ -21,6 +21,7 @@ call the same `scan()` with the same rules.
 `utilityProcess` in the app
 
 **Storage**: none. The scan writes nothing; the reusable project walk is kept in memory only
+(as text between two scan processes)
 
 **Testing**: Vitest on temporary fake homes; the smoke test and Playwright end-to-end tests on a
 fixture home with an isolated system probe
@@ -92,13 +93,17 @@ for `system`). Roots are resolved and denied roots dropped before the check.
 scanner adds the hard-link warning at `sharedBytes >= max(10 MB, bytes / 10)` unless the rule
 already warns about links.
 
+**Scan process** (`scan-process/`, since [Home](../20261228-144920-home-disk-map/plan.md)): the rules, the Apps list, the re-check
+before a removal and Large folders walks run in a process of their own, with limited reads
+(`reads.ts`).
+
 **Measuring processes** (`measure/pool.ts`): up to `min(6, max(2, cores / 2))` workers, 8 libuv
 threads each, one folder per worker at a time, replies validated field by field. The CLI forks
 `measure/worker.ts`; the app starts Electron utility processes
 (`apps/desktop/src/main/measureProcess.ts`, `measureWorker.ts`). A worker that cannot start, exits
-or answers nonsense breaks the pool: that folder and the rest are measured in the main process,
-one at a time. Replies with `unreadable > 0`, `EACCES` or `EPERM` are measured again in the main
-process. Cancel kills the busy worker; the end of the scan closes the pool.
+or answers nonsense breaks the pool: that folder and the rest are measured in the scan process,
+one at a time. Replies with `unreadable > 0`, `EACCES` or `EPERM` are measured again in the scan
+process. A reply that macOS did not answer (`ETIMEDOUT`) ends only that worker; the folder is skipped. Cancel kills the busy worker; the end of the scan closes the pool.
 
 **Project walk reuse** (`lastWalk` in `rules/shared/projects/walk.ts`): per folder, the `lstat` at
 listing time; reused when device, inode and `ctimeNs` match and the folder was not listed within

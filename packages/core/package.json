@@ -12,6 +12,7 @@
     "./app-usage": "./src/apps/usage.ts",
     "./time": "./src/time.ts",
     "./measure": "./src/measure/protocol.ts",
+    "./scan-process": "./src/scan-process/serve.ts",
     "./delete-process": "./src/removal/delete-serve.ts",
     "./testing": "./src/testing/index.ts"
   },

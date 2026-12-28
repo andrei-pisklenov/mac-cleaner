@@ -1,12 +1,12 @@
 // Cache folders in ~/Library/Caches that no named rule speaks for. Needs review: Apple describes
 // the Caches folder as data an app can regenerate, but nobody checked what this app keeps there.
 // Evidence: docs/rules-evidence.md, section 35.
-import { lstat, readdir } from 'node:fs/promises';
 import path from 'node:path';
 
 import { deniedReason } from '../../deny.ts';
 import { formatNumber } from '../../format.ts';
 import { isSameOrNested } from '../../paths.ts';
+import { lstat, readdir } from '../../reads.ts';
 import { appFolders, appNameFor, daysSince, isRealFolder, measureFor, plural } from '../helpers.ts';
 import { APPLE_PREFIXES, looksLikeAppBundleId, relatedInstalledApp } from '../shared/bundle-ids.ts';
 import { APPLE_LIBRARY_CACHES, EVIDENCE } from '../sources.ts';

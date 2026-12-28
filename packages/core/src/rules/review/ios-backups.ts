@@ -1,10 +1,10 @@
 // Older iPhone and iPad backups in ~/Library/Application Support/MobileSync/Backup. The newest
 // backup of each device is always kept; older ones are usually archived copies, so every one is
 // offered with a warning. Evidence: docs/rules-evidence.md, section 27.
-import { lstat, readdir } from 'node:fs/promises';
 import path from 'node:path';
 
 import { deniedReason } from '../../deny.ts';
+import { lstat, readdir } from '../../reads.ts';
 import { isoDay, plistValue, plural } from '../helpers.ts';
 import { EVIDENCE } from '../sources.ts';
 import type { Candidate, Rule, RuleOutcome, ScanContext } from '../types.ts';
