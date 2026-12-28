@@ -97,25 +97,36 @@ export function isLocalDockerHost(host: string): boolean {
   return /^unix:\/\/\/[^\0\r\n]+$/.test(host);
 }
 
+/** Which engine Docker's current context names; known also while that engine is closed. */
+export type DockerEndpoint =
+  | { status: 'local'; host: string }
+  /** `scheme`: "ssh", "tcp". The machine itself is never named. */
+  | { status: 'remote'; scheme: string }
+  | { status: 'unknown' }
+  /** There is no docker command. */
+  | { status: 'missing' };
+
 /**
- * The endpoint Docker's current context uses (`unix:///…/docker.sock`, `ssh://…`) and its scheme
- * ("unix", "ssh", "tcp"), null when Docker cannot say, or `missing` without a docker command. The
- * CLI reads the context from ~/.docker/config.json (or DOCKER_HOST), so it may point at another
- * machine; asking works without a running daemon.
+ * The endpoint Docker's current context uses (`unix:///…/docker.sock`, `ssh://…`). The CLI reads the
+ * context from ~/.docker/config.json (or DOCKER_HOST), so it may point at another machine; asking
+ * works without a running daemon.
  */
-async function contextEndpoint(ctx: ScanContext): Promise<{ host: string; scheme: string | null } | 'missing'> {
+export const dockerEndpoint = perScan(async (ctx: ScanContext): Promise<DockerEndpoint> => {
   const result = await ctx.system.runTool(
     dockerCandidates(ctx.home),
     ['context', 'inspect', '--format', '{{.Endpoints.docker.Host}}'],
     10_000,
   );
   if (result === null) {
-    return 'missing';
+    return { status: 'missing' };
   }
   const host = result.exitCode === 0 ? result.stdout.trim() : '';
-  const scheme = /^([a-z][a-z0-9+.-]*):\/\//i.exec(host)?.[1];
-  return { host, scheme: scheme?.toLowerCase() ?? null };
-}
+  const scheme = /^([a-z][a-z0-9+.-]*):\/\//i.exec(host)?.[1]?.toLowerCase();
+  if (scheme === undefined || (scheme === 'unix' && !isLocalDockerHost(host))) {
+    return { status: 'unknown' };
+  }
+  return scheme === 'unix' ? { status: 'local', host } : { status: 'remote', scheme };
+});
 
 /**
  * `docker system df`, asked once per scan and shared by every Docker rule (and asked again by the
@@ -125,17 +136,17 @@ async function contextEndpoint(ctx: ScanContext): Promise<{ host: string; scheme
  * cache is never pruned from this Mac.
  */
 export const dockerDf = perScan(async (ctx: ScanContext): Promise<DockerDf> => {
-  const context = await contextEndpoint(ctx);
-  if (context === 'missing') {
+  const endpoint = await dockerEndpoint(ctx);
+  if (endpoint.status === 'missing') {
     return { status: 'none', reason: 'Docker is not installed' };
   }
-  const { host, scheme } = context;
-  if (scheme === null || (scheme === 'unix' && !isLocalDockerHost(host))) {
+  if (endpoint.status === 'unknown') {
     return { status: 'not-checked', reason: 'Docker did not say which machine its current context uses' };
   }
-  if (scheme !== 'unix') {
-    return { status: 'not-checked', reason: `Docker's current context uses another machine (${scheme}://), so it is not asked from this Mac` };
+  if (endpoint.status === 'remote') {
+    return { status: 'not-checked', reason: `Docker's current context uses another machine (${endpoint.scheme}://), so it is not asked from this Mac` };
   }
+  const { host } = endpoint;
   // Pinned to the endpoint just named, as removal pins `docker builder prune` (commands.ts).
   const result = await ctx.system.runTool(dockerCandidates(ctx.home), ['--host', host, 'system', 'df', '--format', '{{json .}}'], 30_000);
   if (result === null) {

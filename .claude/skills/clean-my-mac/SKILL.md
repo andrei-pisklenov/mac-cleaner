@@ -37,6 +37,9 @@ Track them with the task list.
      report only (shown only; the user removes them, for example Docker data, the Trash, macOS
      installers), System (`totals.system`: outside the home folder, shown
      only, never removed by the CLI or the app; removing needs an admin password), unused apps;
+     when the user asks about Docker or Ollama, show the commands `yarn mac-cleaner scan` prints
+     under those items, with their explanations and warnings. The user runs them; never run them
+     yourself;
    - the Safe items, largest first: title, `path`, size (`≥` before it when `sizeIsLowerBound`;
      "size unknown", never 0, when `sizeUnknown`, as for the pnpm store), when it last changed
      (`updated`, for example "unchanged for 5 months"; `null` is unknown, never old), and for

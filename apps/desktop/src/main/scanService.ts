@@ -3,6 +3,7 @@ import type { AppEntry, Exclusion, Finding, Rule, ScanContext, ScanProblem, Scan
 
 import type {
   AppView,
+  CleanupOptionView,
   ExclusionTargetView,
   FindingView,
   FullDiskAccess,
@@ -100,6 +101,23 @@ export function toFindingView(finding: Finding): FindingView {
         },
     privacyProtected: finding.privacyProtected === true,
     countedElsewhere: finding.countedElsewhere === true,
+    cleanup: (finding.cleanup ?? []).map((option): CleanupOptionView => {
+      const { id, group, title, command } = option;
+      const base = { id, group, title, command, replace: option.replace ?? null };
+      return option.effect === 'lists'
+        ? { ...base, effect: 'lists', shows: option.shows }
+        : {
+            ...base,
+            effect: 'deletes',
+            deletes: option.deletes,
+            stays: option.stays,
+            asksFirst: option.asksFirst,
+            getBack: option.getBack,
+            warning: option.warning ?? null,
+            ...(option.frees === undefined ? {} : { frees: option.frees }),
+          };
+    }),
+    cleanupNote: finding.cleanupNote ?? null,
   };
 }
 
@@ -325,9 +343,15 @@ export class ScanService {
     this.running?.abort();
   }
 
-  /** The command of a report-only finding in the latest scan, or null. */
-  commandOf(findingId: string): string | null {
+  /**
+   * A command of a finding in the latest scan, or null: its cleanup option with this ID, or without
+   * one a report-only finding's single command.
+   */
+  commandOf(findingId: string, optionId: string | null): string | null {
     const finding = this.latestReport?.findings.find((f) => f.id === findingId);
+    if (optionId !== null) {
+      return finding?.cleanup?.find((option) => option.id === optionId)?.command ?? null;
+    }
     return finding?.action.kind === 'report' ? finding.action.command ?? null : null;
   }
 

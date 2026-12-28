@@ -12,7 +12,7 @@ export interface ListActions {
   onRunCommand: (id: string) => void;
   onReveal: (id: string) => void;
   onOpenSource: (url: string) => void;
-  onCopyCommand: (id: string) => Promise<boolean>;
+  onCopyCommand: (id: string, optionId: string | null) => Promise<boolean>;
   /** "Never suggest this": hides the item, the project or the whole rule from now on. */
   onExclude: (target: ExclusionTargetView) => void;
   /** Opens Settings, where hidden items can be suggested again. */

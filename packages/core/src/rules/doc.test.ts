@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import { githubSlug, removalText, renderCustomRulesDoc, renderRulesDoc } from './doc.ts';
 import { GLOBAL_RULES, LOADED_CUSTOM_RULES, RULES_VERSION } from './index.ts';
+import { VOLUME_CLEANUP } from './shared/docker-cleanup.ts';
 import type { Rule } from './types.ts';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
@@ -63,6 +64,21 @@ describe('docs/rules.md', () => {
     expect(doc).toContain('**Before you remove:** You lose it.');
     expect(doc).toContain('- [Docs](https://example.com/docs) (official documentation)');
     expect(doc).toContain('**Evidence:** [rules-evidence.md#1-test](rules-evidence.md#1-test)');
+  });
+
+  it('lists every cleanup command with its explanation', () => {
+    const doc = renderRulesDoc([{ ...base, list: 'review', action: { kind: 'report' }, cleanup: VOLUME_CLEANUP }], 1);
+    for (const option of VOLUME_CLEANUP) {
+      expect(doc).toContain(`\`${option.command}\``);
+    }
+    expect(doc).toMatch(/`docker volume prune -a`\. \*\*Not advised.*Deletes: .*Stays: .*Asks first: yes\./);
+  });
+
+  it('gives a rule either one command or cleanup commands', () => {
+    for (const rule of GLOBAL_RULES.filter((r) => r.cleanup !== undefined)) {
+      expect(rule.list, rule.id).toBe('review');
+      expect(rule.action.kind === 'report' ? rule.action.command : undefined, rule.id).toBeUndefined();
+    }
   });
 
   it('says how each kind of rule is removed', () => {

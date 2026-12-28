@@ -309,6 +309,14 @@ details.card summary { cursor: pointer; font-weight: 600; }
   user-select: all;
 }
 
+.row-note[data-testid='commands-note'] { white-space: normal; }
+.cleanup-group { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+.cleanup-group h4 { margin: 0; font-size: 13px; font-weight: 650; }
+.cleanup-option { display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 1px solid var(--line); }
+.cleanup-option .command code { overflow-wrap: anywhere; }
+.cleanup-title { font-size: 12.5px; font-weight: 600; overflow-wrap: anywhere; }
+.cleanup-option .kv { grid-template-columns: 74px 1fr; }
+
 .tile.tone-apps { background: var(--apps-soft); color: var(--apps); }
 .tile.letter { font-weight: 700; font-size: 13px; }
 .chip.apps { background: var(--apps-soft); color: var(--apps); }

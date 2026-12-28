@@ -82,7 +82,7 @@ Open every link before you cite it. Quote at most one sentence per rule, under 1
 | Rebuildable or downloaded again, and a source says so | `safe` | `quarantine`, while its owner is not running |
 | Probably not needed, but inferred, or backed only by reasoning | `review`, with `risk` and `reasoning` | `quarantine` |
 | Rebuildable, a source says so, and only the owner's own clean command may remove it (uv, pnpm, Docker build cache) | `safe` | `command`: deletes for good, never preselected |
-| Managed by a tool that cannot quarantine (Docker) | `review` | `report`, with the command for the user to run |
+| Managed by a tool that cannot quarantine (Docker) | `review` | `report`, with the commands for the user to run (`cleanup`: each with what it deletes, what stays, whether it asks and whether it can be undone) |
 | Credentials, keys, tokens, settings, user documents | never offered | narrow the rule to the cache or models subfolder |
 
 More from the scanner research:
@@ -117,7 +117,7 @@ lives in `rules/shared/`. Start from the closest existing rule:
 | Many folders found by a name pattern, named after their app | `safe/update-downloads.ts`, with `appNameFor` |
 | One subfolder of a folder that also holds credentials | `review/huggingface-cache.ts`, `review/ollama-models.ts` |
 | No source, reasoning only | `review/installers-in-downloads.ts` (`sources: []` and `reasoning`) |
-| A tool that cannot quarantine | `shared/docker-report.ts` (`action: { kind: 'report', command }`) |
+| A tool that cannot quarantine | `shared/docker-report.ts` with `shared/docker-cleanup.ts` (`action: { kind: 'report' }` and `cleanup`); one harmless command: `action: { kind: 'report', command }` |
 | A Safe cache the owning tool clears with its own command, which deletes for good | `safe/uv-cache.ts` (`action: { kind: 'command', ... }`, with `toolReportedFolder`) |
 
 A rule that runs a tool's command needs that tool in `COMMAND_TOOLS`, with its fixed locations, in

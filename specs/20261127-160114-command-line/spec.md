@@ -1,5 +1,8 @@
 # Feature Specification: Command line
 
+**Later extended by**: [cleanup commands](../20261228-145953-cleanup-commands/spec.md): `scan` prints the commands
+that clean Docker and Ollama, and `scan --json` lists them
+
 **Feature Branch**: none (built before Spec Kit); later extended with groups in the quarantine
 listing, the threshold flags, the System rows and the exclusions
 

@@ -13,6 +13,7 @@ import type { Sort, SortKey } from '../model/dates.ts';
 import { filterEntries, NO_FILTER } from '../model/filters.ts';
 import type { ListFilter } from '../model/filters.ts';
 import {
+  COMMANDS_NOTE,
   entrySize,
   groupNotSelectableReason,
   isSelectable,
@@ -93,6 +94,9 @@ function Row({ finding, tone, selected, checked, skipped, onSelect, onToggle }: 
                 <span className="row-note">{waits ? finding.blockedBy[0] : rowNote(finding)}</span>
               )
             : <span className="row-path">{finding.displayPath}</span>}
+          {finding.cleanup.length > 0 && (waits || finding.displayPath !== null) && (
+            <span className="row-note" data-testid="commands-note">{COMMANDS_NOTE}</span>
+          )}
           <SkipNote note={skipped} />
         </span>
         <span>{waits ? <span className="chip review">Waits</span> : removalChip(finding)}</span>

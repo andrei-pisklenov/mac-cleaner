@@ -20,6 +20,46 @@ export type RuleAction =
   /** Only show it, with the command the user can run. */
   | { kind: 'report'; command?: string };
 
+interface CleanupOptionBase {
+  /** Stable and unique within the item: `volumes/one`, `models/one/<name>`. */
+  id: string;
+  /** The ID of the rule's declared option this one comes from; the same as `id` for a fixed one. */
+  template: string;
+  /** The heading it is shown under ("Volumes"). */
+  group: string;
+  title: string;
+  /** Exactly what is shown and copied. Never run by the app or the command line. */
+  command: string;
+  /** The word in the command the user replaces with a real name. */
+  replace?: string;
+}
+
+/** A command that only shows something, such as the names another option needs. */
+export interface ListingOption extends CleanupOptionBase {
+  effect: 'lists';
+  shows: string;
+}
+
+/** A command that deletes for good; all its explanations are required (constitution V). */
+export interface DeletingOption extends CleanupOptionBase {
+  effect: 'deletes';
+  deletes: string;
+  stays: string;
+  /** Whether the tool asks before it deletes. */
+  asksFirst: boolean;
+  /** Whether and how the data can be had again. */
+  getBack: string;
+  warning?: string;
+  /** The space it frees, null when it is not known; left out where it cannot be said beforehand. */
+  frees?: number | null;
+}
+
+/**
+ * One way the user can clean an item in Terminal, for tools that delete for good
+ * (specs/20261228-145953-cleanup-commands/). Text only: nothing in this project runs it.
+ */
+export type CleanupOption = ListingOption | DeletingOption;
+
 /**
  * What a rule's roots(), claims() and find() get: the home folder, the environment and the system
  * probe of one scan, or of one removal re-check.
@@ -95,6 +135,10 @@ export interface Candidate {
   countedElsewhere?: true;
   /** What the scan checked or found, shown as evidence. Only facts that were actually checked. */
   facts: string[];
+  /** The rule's cleanup options that apply to this item, narrowest first; the scanner checks them. */
+  cleanup?: readonly CleanupOption[];
+  /** A step before those commands ("Open Docker Desktop first"), or why there are none. */
+  cleanupNote?: string;
   /** Why it cannot be removed right now (for example an app is running). Empty when it can. */
   blockedBy: string[];
   /** Extra risks found for this item (for example global packages installed in a Node version). */
@@ -155,6 +199,11 @@ export interface Rule {
   /** When no source exists: why the rule was written anyway. Shown instead of proof links. */
   reasoning?: string;
   action: RuleAction;
+  /**
+   * Every command its items may show for the user to run in Terminal, with placeholders for names.
+   * Global rules only; instead of a report action's single `command`.
+   */
+  cleanup?: readonly CleanupOption[];
   sources: readonly Source[];
   /** Link to the rule's section in docs/rules-evidence.md. */
   evidence: string;

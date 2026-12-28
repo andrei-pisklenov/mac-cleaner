@@ -347,7 +347,11 @@ has `"privacyProtected": true`: in quarantine, other programs could read it (the
 moving it; the command line never moves Needs review items). An app's data folder that may hold the only
 copy of something (Docker Desktop's disk) says what it holds in `holds`. A finding with
 `"countedElsewhere": true` (the same disk) shows its size, but no total adds it, because other items or
-the Apps list already count it. A
+the Apps list already count it. A finding of Docker or Ollama lists in `cleanup` the commands the user
+can run in Terminal (`id`, `group`, `title`, `command`, `effect`: `lists` or `deletes`, then what it
+deletes, what stays, `asksFirst`, `getBack`, `warning`, and `frees` in bytes, `null` when unknown);
+`cleanupNote` holds a step before them, or why there are none. Mac Cleaner never runs them, and the
+text report shows them under the item. A
 finding's `bytes` is a lower bound when `partial` is true (some parts could not be read or
 measured; the text report shows `≥`). A finding whose size is not known has `"sizeUnknown": true`
 and `bytes` 0 (the text report shows `unknown`): a tool that cannot say beforehand what it frees

@@ -1,6 +1,6 @@
 import { formatNumber } from '../../format.ts';
 import { EVIDENCE } from '../sources.ts';
-import type { Rule, Source } from '../types.ts';
+import type { CleanupOption, Rule, Source } from '../types.ts';
 import { dockerCountText, dockerDfRow, dockerSizeText } from './docker-df.ts';
 
 export const PRUNING: Source = {
@@ -19,7 +19,9 @@ export function dockerReportRule(options: {
   title: string;
   dfType: string;
   noun: string;
-  command: string;
+  cleanup: readonly CleanupOption[];
+  /** A warning shown before the commands. */
+  cleanupNote?: string;
   why: string;
   after: string;
   risk: string;
@@ -33,7 +35,8 @@ export function dockerReportRule(options: {
     why: options.why,
     after: options.after,
     risk: options.risk,
-    action: { kind: 'report', command: options.command },
+    action: { kind: 'report' },
+    cleanup: options.cleanup,
     sources: options.sources,
     evidence: `${EVIDENCE}#25-docker-unused-images-stopped-containers-unused-volumes`,
     roots: () => [],
@@ -58,6 +61,8 @@ export function dockerReportRule(options: {
             `Reported by docker system df: ${unused} of ${dockerCountText(row.TotalCount)} ${options.noun} not in use`,
             `${dockerSizeText(row.Reclaimable)} of ${dockerSizeText(row.Size)} can be reclaimed`,
           ],
+          cleanup: options.cleanup,
+          ...(options.cleanupNote === undefined ? {} : { cleanupNote: options.cleanupNote }),
           blockedBy: [],
         }],
       };

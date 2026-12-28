@@ -39,6 +39,11 @@ const reviewPath = finding('app', 100);
 const tool = finding('uv', 0, { list: 'safe', removal: 'permanent', toolCommand: 'uv cache clean', displayPath: null, sizeUnknown: true });
 const trash = finding('Trash', 100, { list: 'safe', removal: 'report', displayPath: '~/.Trash' });
 const withCommand = finding('sim', 100, { removal: 'report', command: 'xcrun simctl delete unavailable', displayPath: null });
+const withOptions = finding('docker', 100, {
+  removal: 'report',
+  displayPath: null,
+  cleanup: [{ id: 'x', group: 'G', title: 'T', command: 'tool ls', replace: null, effect: 'lists', shows: 's' }],
+});
 const system = finding('log', 100, { list: 'system', removal: 'report' });
 
 describe('removalText', () => {
@@ -53,6 +58,7 @@ describe('removalText', () => {
     expect(removalText(tool, 'safe')).toBe('Deleted for good by the tool itself; it cannot go to the Trash or quarantine');
     expect(removalText(trash, 'safe')).toBe('Shown only; you remove it yourself');
     expect(removalText(withCommand, 'review')).toBe('Shown only; you run the command yourself');
+    expect(removalText(withOptions, 'review')).toBe('Shown only; you run the command yourself');
     expect(removalText(system, 'system')).toBe('Shown only. Removing it needs an admin password; Mac Cleaner does not do that');
   });
 });

@@ -30,6 +30,8 @@ export function finding(path: string, bytes: number, extra: Partial<FindingView>
     group: null,
     privacyProtected: false,
     countedElsewhere: false,
+    cleanup: [],
+    cleanupNote: null,
     ...extra,
   };
 }

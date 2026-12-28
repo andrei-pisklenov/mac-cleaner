@@ -48,6 +48,7 @@ describe('custom rules loader', () => {
   it.each([
     ['a Safe rule', { list: 'safe' }, 'custom rules can only be Needs review'],
     ['a System rule', { list: 'system' }, 'custom rules can only be Needs review'],
+    ['cleanup commands', { cleanup: [] }, 'custom rules cannot list cleanup commands; use a report action with one command'],
     ['a tool command that deletes for good', { action: { kind: 'command', tool: ['rm'], args: [], permanent: true } }, 'custom rules cannot delete for good with a tool command'],
     ['an ID outside custom/', { id: 'app-caches/example' }, 'its ID must start with custom/'],
     ['an ID with capitals', { id: 'custom/Example' }, 'its ID must start with custom/'],

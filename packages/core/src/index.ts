@@ -5,7 +5,7 @@
 
 // Scanning: the rules, the scanner and its report, measuring in separate processes.
 export { loadCustomRules, RULES, RULES_VERSION } from './rules/index.ts';
-export type { CustomRule, ListName, Rule, ScanContext } from './rules/index.ts';
+export type { CleanupOption, CustomRule, ListName, Rule, ScanContext } from './rules/index.ts';
 export {
   STALE_PROJECT_DAYS,
   STALE_PROJECT_DAYS_MAX,

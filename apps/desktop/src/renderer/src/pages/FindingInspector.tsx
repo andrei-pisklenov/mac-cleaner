@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { JSX } from 'react';
 
 import type { ExclusionTargetView, FindingView, ListName, SourceView } from '../../../shared/api.ts';
+import { CleanupOptions } from '../components/CleanupOptions.tsx';
 import { CustomOrigin } from '../components/CustomChip.tsx';
 import { Icon } from '../components/icons.tsx';
 import { InspectorHead } from '../components/InspectorHead.tsx';
@@ -55,7 +56,7 @@ function NeverSuggest({ item, ruleId, onExclude }: {
 
 interface CommandBoxProps {
   finding: FindingView;
-  onCopy: (id: string) => Promise<boolean>;
+  onCopy: (id: string, optionId: string | null) => Promise<boolean>;
 }
 
 function CommandBox({ finding, onCopy }: CommandBoxProps): JSX.Element | null {
@@ -72,7 +73,7 @@ function CommandBox({ finding, onCopy }: CommandBoxProps): JSX.Element | null {
           type="button"
           className="btn sm"
           onClick={() => {
-            void onCopy(finding.id).then((ok) => {
+            void onCopy(finding.id, null).then((ok) => {
               setCopied(ok ? finding.id : null);
             });
           }}
@@ -229,6 +230,7 @@ export function FindingInspector({ entry, kind, actions }: {
         ? (
             <>
               <CommandBox finding={first} onCopy={actions.onCopyCommand} />
+              <CleanupOptions key={first.id} finding={first} onCopy={actions.onCopyCommand} />
               <ToolCommand finding={first} onRun={actions.onRunCommand} />
             </>
           )

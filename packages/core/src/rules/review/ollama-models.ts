@@ -1,6 +1,6 @@
-import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 
+import { formatNumber } from '../../format.ts';
 import {
   blockWhileAppRunning,
   blockWhileRunning,
@@ -12,8 +12,10 @@ import {
   resolveToolLocation,
   shortList,
 } from '../helpers.ts';
+import { readOllamaStore } from '../shared/ollama-store.ts';
+import type { OllamaStore } from '../shared/ollama-store.ts';
 import { EVIDENCE } from '../sources.ts';
-import type { Rule } from '../types.ts';
+import type { Candidate, DeletingOption, Rule } from '../types.ts';
 
 /** Entries of Ollama's model store. */
 const MARKERS = ['manifests', 'blobs'];
@@ -25,41 +27,70 @@ const location = perScan((ctx) => resolveToolLocation(ctx, {
   markers: MARKERS,
 }));
 
-/** Ollama's default registry and namespace, left out of the names shown ("llama3.2"). */
-const DEFAULT_REGISTRY = 'registry.ollama.ai';
-const DEFAULT_NAMESPACE = 'library';
+const LIST_NOTE = 'Each command works in Terminal while Ollama runs, also when this item waits. If Ollama is closed, the '
+  + 'command opens it.';
 
-async function folderNames(folder: string): Promise<string[]> {
-  return (await readdir(folder, { withFileTypes: true }).catch(() => []))
-    .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
-    .map((entry) => entry.name)
-    .sort();
+const DELETES = 'It is deleted at once, and stopped first if it is in use.';
+const GET_BACK = 'A model from Ollama\'s library can be downloaded again with "ollama pull" while it is still published. '
+  + 'One you built or imported yourself cannot.';
+
+function oneModel(name: string, frees?: number | null): DeletingOption {
+  return {
+    id: frees === undefined ? 'models/one' : `models/one/${name}`,
+    template: 'models/one',
+    group: 'Models',
+    title: frees === undefined ? 'One model' : name,
+    command: `ollama rm ${name}`,
+    effect: 'deletes',
+    deletes: `this model. ${DELETES}`,
+    stays: 'your other models and the files they share with it.',
+    asksFirst: false,
+    getBack: GET_BACK,
+    ...(frees === undefined ? {} : { frees }),
+  };
 }
 
-/**
- * The models in the store, as Ollama names them. Manifests are kept as
- * `manifests/<registry>/<namespace>/<model>/<tag>` (Ollama's types/model/name.go), so models of
- * your own namespace (`me/model`) and of other registries (`hf.co/user/model`) count too.
- */
-async function modelNames(models: string): Promise<string[]> {
-  const names: string[] = [];
-  const manifests = path.join(models, 'manifests');
-  for (const registry of await folderNames(manifests)) {
-    for (const namespace of await folderNames(path.join(manifests, registry))) {
-      for (const model of await folderNames(path.join(manifests, registry, namespace))) {
-        const prefix = registry === DEFAULT_REGISTRY
-          ? namespace === DEFAULT_NAMESPACE ? '' : `${namespace}/`
-          : `${registry}/${namespace}/`;
-        names.push(`${prefix}${model}`);
-      }
-    }
+function allModels(names: readonly string[], frees?: number | null): DeletingOption {
+  return {
+    id: 'models/all',
+    template: 'models/all',
+    group: 'Models',
+    title: frees === undefined ? 'All models' : `All ${formatNumber(names.length)} models above`,
+    command: `ollama rm ${names.join(' ')}`,
+    effect: 'deletes',
+    deletes: 'every model named in the command. They are deleted at once, and stopped first if they are in use.',
+    stays: 'Ollama itself, with its settings and history.',
+    asksFirst: false,
+    getBack: GET_BACK,
+    ...(frees === undefined ? {} : { frees }),
+  };
+}
+
+/** One ready command per model, and one for all of them; a name that is not safe to paste gets none. */
+function cleanup(store: OllamaStore): Pick<Candidate, 'cleanup' | 'cleanupNote'> {
+  const names = store.models.filter((m) => m.usable).map((m) => m.name);
+  const left = store.models.length - names.length;
+  if (store.models.length === 0) {
+    return {};
   }
-  return names;
+  return {
+    cleanup: [
+      ...names.map((name) => oneModel(name, store.frees([name]))),
+      ...(names.length > 1 ? [allModels(names, store.frees(names))] : []),
+    ],
+    cleanupNote: [
+      ...(names.length === 0 ? [] : [LIST_NOTE]),
+      ...(left === 0
+        ? []
+        : [`${plural(left, 'model has', 'models have')} no command: the name holds characters Ollama does not allow.`]),
+    ].join(' '),
+  };
 }
 
 export const ollamaModels: Rule = {
   id: 'ml-models/ollama',
-  version: 1,
+  // 2: a command for each model; versions of a model count one by one.
+  version: 2,
   list: 'review',
   title: 'Ollama models',
   why: 'Local AI models Ollama downloaded. Ollama documents removing them with "ollama rm" and getting them back '
@@ -67,6 +98,7 @@ export const ollamaModels: Rule = {
   after: 'A model you need again has to be downloaded with "ollama pull", often several GB each.',
   risk: 'Models you built yourself from a Modelfile, or imported by hand, cannot simply be pulled again.',
   action: { kind: 'quarantine' },
+  cleanup: [oneModel('MODEL_NAME'), allModels(['MODEL_NAME', 'MODEL_NAME'])],
   sources: [
     { kind: 'official', title: 'FAQ | Ollama', url: 'https://docs.ollama.com/faq' },
     { kind: 'official', title: 'CLI Reference | Ollama', url: 'https://docs.ollama.com/cli' },
@@ -78,13 +110,15 @@ export const ollamaModels: Rule = {
     if (!(await isRealFolder(models)) || (await presentMarkers(models, MARKERS)).length === 0) {
       return { status: 'none', reason: 'No Ollama models' };
     }
-    const names = await modelNames(models);
+    const store = await readOllamaStore(models);
+    const names = store.models.map((m) => m.name);
     return {
       status: 'found',
       candidates: [{
         key: path.relative(ctx.home, models),
         path: models,
         facts: [...facts, names.length === 0 ? 'Ollama’s model store' : `${plural(names.length, 'model', 'models')}: ${shortList(names, 5)}`],
+        ...cleanup(store),
         blockedBy: [
           ...await blockWhileAppRunning(ctx, 'com.electron.ollama', 'Ollama'),
           ...await blockWhileRunning(ctx, 'the Ollama server', executableNamed('ollama')),

@@ -51,7 +51,7 @@ const unnamedCaches = unnamedCachesRule(() => RULES);
  * Bumped whenever the project's own rule set changes; shown in the app and written to the action log.
  * Custom rules never bump it (constitution II): reports count them in `customRules` instead.
  */
-export const RULES_VERSION = 17;
+export const RULES_VERSION = 18;
 
 /** The project's own rules for the home folder: Safe, then Needs review. */
 const HOME_RULES: readonly Rule[] = [
@@ -129,6 +129,7 @@ export { loadCustomRules } from './custom-rules.ts';
 export type {
   Candidate,
   CandidateGroup,
+  CleanupOption,
   CustomRule,
   ListName,
   Rule,

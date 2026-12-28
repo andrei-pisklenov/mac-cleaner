@@ -216,7 +216,8 @@ reports field by field.
   (moved, the tool's own command, or report only), sources, evidence, its folders, the folders it
   speaks for, and how it finds candidates.
 - **Candidate**: what a rule proposes: a key, a path or a tool's size, facts, wait reasons,
-  warnings and an optional group.
+  warnings, an optional group and optional [cleanup commands](../20261228-145953-cleanup-commands/spec.md)
+  the user can run.
 - **Finding**: a checked and measured candidate (FR-010).
 - **Finding group**: findings of one rule that belong together (one project's folders), shown as
   one row; each stays its own finding.

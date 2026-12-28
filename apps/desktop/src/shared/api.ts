@@ -49,8 +49,11 @@ export interface MacCleanerApi {
   onScanProgress: (listener: (progress: ScanProgress) => void) => () => void;
   /** Shows a finding of the latest scan in Finder. */
   revealFinding: (findingId: string) => Promise<boolean>;
-  /** Copies the command of a report-only finding of the latest scan to the clipboard. */
-  copyCommand: (findingId: string) => Promise<boolean>;
+  /**
+   * Copies a command of a finding of the latest scan to the clipboard: its cleanup option `optionId`,
+   * or with null a report-only finding's single command.
+   */
+  copyCommand: (findingId: string, optionId: string | null) => Promise<boolean>;
   /** Opens a rule's source link in the browser. Only URLs that a rule lists are accepted. */
   openSource: (url: string) => Promise<boolean>;
   /** Opens System Settings at Privacy & Security › Full Disk Access. */

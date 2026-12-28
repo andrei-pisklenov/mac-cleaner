@@ -9,6 +9,32 @@ export interface SourceView {
   url: string;
 }
 
+interface CleanupOptionBaseView {
+  /** Names the option when its command is copied. */
+  id: string;
+  /** The heading it is shown under ("Volumes"). */
+  group: string;
+  title: string;
+  command: string;
+  /** The word in the command the user replaces with a real name. */
+  replace: string | null;
+}
+
+/** One command the user can run in Terminal to clean an item; the app only shows and copies it. */
+export type CleanupOptionView = CleanupOptionBaseView & (
+  | { effect: 'lists'; shows: string }
+  | {
+    effect: 'deletes';
+    deletes: string;
+    stays: string;
+    asksFirst: boolean;
+    getBack: string;
+    warning: string | null;
+    /** The space it frees, null when unknown; absent when it cannot be said beforehand. */
+    frees?: number | null;
+  }
+);
+
 export interface FindingView {
   id: string;
   ruleId: string;
@@ -52,6 +78,10 @@ export interface FindingView {
   privacyProtected: boolean;
   /** The size is part of something else the scan shows (Docker's disk): no total may add it. */
   countedElsewhere: boolean;
+  /** The commands the user can run to clean it, narrowest first in each group; empty for most items. */
+  cleanup: CleanupOptionView[];
+  /** A step before those commands, or why there are none. */
+  cleanupNote: string | null;
 }
 
 /** What one item of a group is called: folder by default, "report" for old crash reports. */

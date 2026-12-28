@@ -22,6 +22,43 @@ function customRuleCount(rules: readonly Rule[]): number {
   return rules.filter((rule) => rule.origin === 'custom').length;
 }
 
+/** The commands the user can run in Terminal, with their explanations; nothing for most items. */
+function printCleanup(env: CliEnv, finding: Finding): void {
+  const options = finding.cleanup ?? [];
+  if (options.length > 0) {
+    env.out('      $ clean it yourself in Terminal (Mac Cleaner never runs these):');
+  }
+  if (finding.cleanupNote !== undefined) {
+    env.out(`        ${finding.cleanupNote}`);
+  }
+  let group: string | null = null;
+  for (const option of options) {
+    if (option.group !== group) {
+      group = option.group;
+      env.out(`        ${group}`);
+    }
+    if (option.effect === 'lists') {
+      env.out(`          ${option.title}: ${option.command} (only shows)`);
+      env.out(`            Shows: ${option.shows}`);
+      continue;
+    }
+    const frees = option.frees === undefined
+      ? ''
+      : option.frees === null ? ' (size unknown)' : ` (frees ${formatBytes(option.frees)})`;
+    env.out(`          ${option.title}${frees}: ${option.command}`);
+    if (option.replace !== undefined) {
+      env.out(`            Replace ${option.replace} with the real name.`);
+    }
+    if (option.warning !== undefined) {
+      env.out(`            ! ${option.warning}`);
+    }
+    env.out(`            Deletes: ${option.deletes}`);
+    env.out(`            Stays: ${option.stays}`);
+    env.out(`            Asks first: ${option.asksFirst ? 'yes' : 'no'}`);
+    env.out(`            Can you get it back: ${option.getBack}`);
+  }
+}
+
 function printList(env: CliEnv, list: ListName, findings: Finding[]): void {
   if (findings.length === 0) {
     return;
@@ -47,6 +84,7 @@ function printList(env: CliEnv, list: ListName, findings: Finding[]): void {
     if (finding.action.kind === 'command') {
       env.out('      ! deleted for good by the tool itself; cannot be quarantined');
     }
+    printCleanup(env, finding);
     if (finding.action.kind === 'report' && finding.action.command !== undefined) {
       env.out(`      $ run it yourself: ${finding.action.command}`);
     } else if (finding.action.kind === 'report') {

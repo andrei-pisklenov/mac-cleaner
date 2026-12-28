@@ -155,7 +155,7 @@ export function App(): JSX.Element {
     },
     onReveal: reveal,
     onOpenSource: (url) => { void window.macCleaner.openSource(url); },
-    onCopyCommand: (id) => window.macCleaner.copyCommand(id),
+    onCopyCommand: (id, optionId) => window.macCleaner.copyCommand(id, optionId),
     onExclude: exclude,
     onOpenExclusions: () => { setView('settings'); },
   });

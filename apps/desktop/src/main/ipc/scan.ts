@@ -41,13 +41,14 @@ export function registerScanIpc(
     return target !== null && desktop.reveal(target);
   });
 
-  handle(IPC.copyCommand, async (_event, input: unknown): Promise<boolean> => {
+  handle(IPC.copyCommand, async (_event, input: unknown, option: unknown): Promise<boolean> => {
     const findingId = idString(input);
-    if (findingId === null) {
+    const optionId = option === null ? null : idString(option);
+    if (findingId === null || (option !== null && optionId === null)) {
       return false;
     }
-    // The command comes from the rule, never from the window.
-    const command = scanner.commandOf(findingId);
+    // The command comes from the latest scan, never from the window.
+    const command = scanner.commandOf(findingId, optionId);
     if (command === null) {
       return false;
     }

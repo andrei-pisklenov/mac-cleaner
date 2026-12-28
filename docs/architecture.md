@@ -55,6 +55,7 @@ time of the feature's first commit; new specs get the time `/speckit-specify` ru
 | [A warning for items from places macOS protects](../specs/20261221-121023-protected-place-warning/spec.md): an iPhone backup or an app's sandbox container going to quarantine, where other programs can read it; the dialogs and the Quarantine page say so | Implemented |
 | [Never a link in Mac Cleaner's own data folders](../specs/20261221-122204-data-files-no-links/spec.md): every data file is reached by identity from the home folder and never written or read through a link; a smoke fixture home is checked by device and inode | Implemented |
 | [Docker's space, explained](../specs/20261223-160139-docker-space-explained/spec.md): Docker Desktop's disk as a report-only item, also while Docker is closed, in no total; Remove app leaves it unticked and says what it holds | Implemented |
+| [Cleanup commands for Docker and Ollama](../specs/20261228-145953-cleanup-commands/spec.md): every Terminal command that cleans them, each with what it deletes, ready to copy and never run by the app | Implemented |
 
 Not built yet, each a candidate for its own spec:
 

@@ -44,6 +44,25 @@ export function removalText(rule: Rule): string {
       + '`delete`; never deleted for good from its list.';
 }
 
+/** The commands the user can run, in one list; a placeholder stands for a real name. */
+function cleanupLines(rule: Rule): string[] {
+  if (rule.cleanup === undefined) {
+    return [];
+  }
+  return [
+    '**Commands to run yourself in Terminal** (Mac Cleaner never runs them):',
+    '',
+    ...rule.cleanup.map((option) => {
+      const start = `- ${option.group}, ${option.title}: \`${option.command}\`.`;
+      return option.effect === 'lists'
+        ? `${start} Only shows: ${option.shows}`
+        : `${start} ${option.warning === undefined ? '' : `**${option.warning}** `}Deletes: ${option.deletes} Stays: ${option.stays} `
+          + `Asks first: ${option.asksFirst ? 'yes' : 'no'}. Can you get it back: ${option.getBack}`;
+    }),
+    '',
+  ];
+}
+
 function cell(text: string): string {
   return text.replace(/\|/g, '\\|');
 }
@@ -67,6 +86,7 @@ function section(rule: Rule): string[] {
     lines.push(`**Reasoning:** ${rule.reasoning}`, '');
   }
   lines.push(`**Removal:** ${removalText(rule)}`, '');
+  lines.push(...cleanupLines(rule));
   if (rule.sources.length > 0) {
     lines.push('**Sources:**', '');
     for (const source of rule.sources) {

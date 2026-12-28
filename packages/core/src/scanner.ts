@@ -9,7 +9,7 @@ import type { SpawnMeasureWorker } from './measure/protocol.ts';
 import { formatBytes } from './measure/size.ts';
 import { scrubHome, tildify } from './paths.ts';
 import { privacyProtectedPlace } from './privacy-places.ts';
-import type { Candidate, ListName, Rule, RuleAction, ScanContext, Source } from './rules/types.ts';
+import type { Candidate, CleanupOption, ListName, Rule, RuleAction, ScanContext, Source } from './rules/types.ts';
 
 export interface Finding {
   /** Stable ID: rule ID plus candidate key (findingId). Removal refers to findings by ID. */
@@ -55,6 +55,10 @@ export interface Finding {
   /** What the user accepts by removing it: the rule's risk plus item-specific warnings. */
   warnings: string[];
   action: RuleAction;
+  /** Commands the user can run in Terminal to clean it; only shown, never run and never read by removal. */
+  cleanup?: readonly CleanupOption[];
+  /** A step before those commands, or why there are none. */
+  cleanupNote?: string;
   why: string;
   after: string;
   sources: readonly Source[];
@@ -119,6 +123,8 @@ function baseFinding(rule: Rule, candidate: Candidate, home: string): Omit<Findi
     blockedBy: candidate.blockedBy,
     warnings: [...(rule.risk === undefined ? [] : [rule.risk]), ...(candidate.warnings ?? [])],
     action: rule.action,
+    ...(candidate.cleanup === undefined ? {} : { cleanup: candidate.cleanup }),
+    ...(candidate.cleanupNote === undefined ? {} : { cleanupNote: candidate.cleanupNote }),
     why: rule.why,
     after: rule.after,
     sources: rule.sources,
@@ -129,6 +135,22 @@ function baseFinding(rule: Rule, candidate: Candidate, home: string): Omit<Findi
       ? {}
       : { group: { id: `${rule.id}#${group.key}`, title: group.title, displayPath: tildify(group.path, home) } }),
   };
+}
+
+/** What is wrong with a candidate's cleanup options (they must be the rule's declared ones), or null. */
+function cleanupProblem(rule: Rule, candidate: Candidate): string | null {
+  const ids = new Set<string>();
+  for (const option of candidate.cleanup ?? []) {
+    const declared = rule.cleanup?.find((o) => o.id === option.template);
+    if (declared?.effect !== option.effect) {
+      return `${option.id} is not one of the rule's cleanup options`;
+    }
+    if (ids.has(option.id)) {
+      return `${option.id} is there twice`;
+    }
+    ids.add(option.id);
+  }
+  return null;
 }
 
 /** Hard-linked bytes shared with outside an item, above which its finding warns about them. */
@@ -217,8 +239,15 @@ async function findingsForRule(
   const roots = await resolveRoots(rule, ctx);
   const inProcess: Measurer = (root, signal) => measure(root, signal ? { signal } : {});
   const entries: Promise<Entry>[] = [];
-  for (const candidate of outcome.candidates) {
+  for (const proposed of outcome.candidates) {
     ctx.signal?.throwIfAborted();
+    let candidate = proposed;
+    const problem = cleanupProblem(rule, proposed);
+    if (problem !== null) {
+      // The item stays; only its commands are left out.
+      report.errors.push({ ruleId: rule.id, message: `Left out the cleanup commands of ${proposed.key}: ${problem}` });
+      candidate = { ...proposed, cleanup: [] };
+    }
     // A tool command's folder (uv, pnpm) has no path on the finding. Custom rules stay out of it
     // through the rule's `claims` (every command rule has them, also when it offers nothing), and
     // through this folder when it found something (custom-overlaps.ts).

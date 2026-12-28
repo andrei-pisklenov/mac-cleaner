@@ -9,6 +9,7 @@ import { makeTempDir, writeTree } from '../../testing/fixture.ts';
 import { testContext } from '../test-context.ts';
 import type { ScanContext } from '../types.ts';
 import { leftoverContainers } from './app-leftovers.ts';
+import { DOCKER_CLEANUP } from '../shared/docker-cleanup.ts';
 import { dockerDisk } from './docker-disk.ts';
 
 const FOLDER = 'Library/Containers/com.docker.docker';
@@ -52,7 +53,9 @@ describe('Docker Desktop\'s disk', () => {
     expect(item.bytes).toBeGreaterThanOrEqual(50_000);
     expect(item.countedElsewhere).toBe(true);
     expect(item.list).toBe('review');
-    expect(item.action).toEqual({ kind: 'report', command: 'docker system df -v' });
+    expect(item.action).toEqual({ kind: 'report' });
+    expect(item.cleanup).toEqual(DOCKER_CLEANUP);
+    expect(item.cleanupNote).toMatch(/^Open Docker Desktop first\. .*only copy of a database/);
     expect(item.facts.join(' ')).toMatch(/not running.*open Docker and scan again/);
     expect(item.warnings.join(' ')).toMatch(/only copy of a database.*Docker\.raw/);
   });
@@ -86,6 +89,40 @@ describe('Docker Desktop\'s disk', () => {
       expect(facts).toHaveLength(1);
       expect(facts[0]).toMatch(/not read.*another (engine|machine)/);
       expect(facts[0]).not.toContain('build-host');
+    }
+  });
+
+  it('gives the commands while Docker is closed, also through a link to a socket that is gone', async () => {
+    const ctx = await context({ host: (home) => `unix://${home}/link.sock` });
+    await writeTree(ctx.home, { [RAW]: 1000 });
+    await symlink(path.join(ctx.home, '.docker/run/docker.sock'), path.join(ctx.home, 'link.sock'));
+    const item = (await scan([dockerDisk], ctx)).findings[0]!;
+    expect(item.cleanup).toHaveLength(DOCKER_CLEANUP.length);
+    expect(item.cleanupNote).toMatch(/^Open Docker Desktop first/);
+  });
+
+  it('gives the commands without that step while Docker runs', async () => {
+    const ctx = await context({ df: DF.join('\n') });
+    await writeTree(ctx.home, { [RAW]: 1000 });
+    const item = (await scan([dockerDisk], ctx)).findings[0]!;
+    expect(item.cleanup).toEqual(DOCKER_CLEANUP);
+    expect(item.cleanupNote).not.toContain('Open Docker');
+  });
+
+  it('gives no commands that would act elsewhere, and says why', async () => {
+    const cases: [FakeSystemOptions | ((home: string) => string), RegExp][] = [
+      [(home) => `unix://${home}/.colima/default/docker.sock`, /another engine/],
+      [() => 'ssh://me@build-host', /another machine/],
+      [() => 'nonsense', /did not say which machine/],
+      [{ tool: () => null }, /command was not found/],
+    ];
+    for (const [setup, why] of cases) {
+      const ctx = await context(typeof setup === 'function' ? { host: setup } : { system: setup });
+      await writeTree(ctx.home, { [RAW]: 1000 });
+      const item = (await scan([dockerDisk], ctx)).findings[0]!;
+      expect(item.cleanup).toEqual([]);
+      expect(item.cleanupNote).toMatch(why);
+      expect(item.cleanupNote).not.toContain('build-host');
     }
   });
 

@@ -82,6 +82,14 @@ export function entrySummary(entry: Entry): string {
   return `${head} · ${plural(files, 'file', 'files')}`;
 }
 
+/** A report-only item that shows at least one command for the user to run. */
+function userRunsCommand(finding: FindingView): boolean {
+  return finding.command !== null || finding.cleanup.length > 0;
+}
+
+/** What a row adds when its item has cleanup commands: they are in the details, never one of them alone. */
+export const COMMANDS_NOTE = 'Commands in its details';
+
 /** The tooltip of a row without a checkbox: why it cannot be ticked. */
 export function notSelectableReason(finding: FindingView): string {
   if (finding.list === 'system') {
@@ -94,7 +102,7 @@ export function notSelectableReason(finding: FindingView): string {
       return 'Removed on its own, from its details';
     case 'report':
       // The same words as the row's note: the Trash and installers have no command to run.
-      return finding.command === null ? 'Shown only; you remove it yourself' : 'You run the command yourself';
+      return userRunsCommand(finding) ? 'You run the command yourself' : 'Shown only; you remove it yourself';
   }
 }
 
@@ -105,6 +113,9 @@ export function groupNotSelectableReason(entry: Entry): string {
 
 /** The line under a row's title when it has no path to show: its command, or how it goes. */
 export function rowNote(finding: FindingView): string {
+  if (finding.cleanup.length > 0) {
+    return COMMANDS_NOTE;
+  }
   if (finding.command !== null) {
     return finding.command;
   }
@@ -133,7 +144,7 @@ export function removalText(finding: FindingView, kind: ListName): string {
     case 'permanent':
       return 'Deleted for good by the tool itself; it cannot go to the Trash or quarantine';
     case 'report':
-      return finding.command === null ? 'Shown only; you remove it yourself' : 'Shown only; you run the command yourself';
+      return userRunsCommand(finding) ? 'Shown only; you run the command yourself' : 'Shown only; you remove it yourself';
     case 'quarantine':
       return choicesText(kind);
   }

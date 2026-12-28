@@ -50,7 +50,16 @@ describe('Docker report-only rules', () => {
       expect(finding.warnings.length).toBeGreaterThan(0);
     }
     const volumes = report.findings.find((f) => f.ruleId === 'docker/unused-volumes')!;
-    expect(volumes.action).toEqual({ kind: 'report', command: 'docker volume prune -a' });
+    expect(volumes.action).toEqual({ kind: 'report' });
+    expect(volumes.cleanup!.map((o) => o.command)).toEqual([
+      'docker volume ls --filter dangling=true',
+      'docker volume rm VOLUME_NAME',
+      'docker volume prune',
+      'docker volume prune -a',
+    ]);
+    expect(volumes.cleanupNote).toMatch(/only copy of a database.*Back up/);
+    // Each kind shows its own commands only.
+    expect(report.findings.map((f) => [...new Set(f.cleanup!.map((o) => o.group))])).toEqual([['Images'], ['Volumes'], ['Containers']]);
     expect(volumes.facts[0]).toMatch(/7 of 15 volumes not in use/);
   });
 });
@@ -174,8 +183,29 @@ describe('Ollama models', () => {
     const report = await scan([ollamaModels], ctx);
     expect(report.findings.map((f) => f.displayPath)).toEqual(['~/.ollama/models']);
     // Models outside Ollama's own library are named with their namespace (and registry).
-    expect(report.findings[0]!.facts).toContain('3 models: hf.co/someone/tiny-gguf, llama3.2, me/assistant');
+    expect(report.findings[0]!.facts).toContain('3 models: hf.co/someone/tiny-gguf:Q4_K_M, llama3.2:latest, me/assistant:latest');
     expect(report.findings[0]!.blockedBy).toHaveLength(2);
+    // The commands are there while it waits; an index that says nothing leaves the sizes unknown.
+    expect(report.findings[0]!.cleanup!.map((o) => [o.command, o.effect === 'deletes' ? o.frees : 0])).toEqual([
+      ['ollama rm hf.co/someone/tiny-gguf:Q4_K_M', null],
+      ['ollama rm llama3.2:latest', null],
+      ['ollama rm me/assistant:latest', null],
+      ['ollama rm hf.co/someone/tiny-gguf:Q4_K_M llama3.2:latest me/assistant:latest', null],
+    ]);
+    expect(report.errors).toEqual([]);
+  });
+
+  it('makes no command from a name that is not safe to paste, and one model needs no "all"', async () => {
+    const ctx = await context();
+    await writeTree(ctx.home, {
+      '.ollama/models/blobs/sha256-a': 1000,
+      '.ollama/models/manifests/registry.ollama.ai/library/good/latest': '{}',
+      '.ollama/models/manifests/registry.ollama.ai/library/bad;touch x/latest': '{}',
+      '.ollama/models/manifests/registry.ollama.ai/library/-rf/latest': '{}',
+    });
+    const item = (await scan([ollamaModels], ctx)).findings[0]!;
+    expect(item.cleanup!.map((o) => o.command)).toEqual(['ollama rm good:latest']);
+    expect(item.cleanupNote).toContain('2 models have no command');
   });
 });
 

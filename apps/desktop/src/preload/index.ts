@@ -53,7 +53,7 @@ const api: MacCleanerApi = {
   cancelScan: () => ipcRenderer.invoke(IPC.cancelScan) as Promise<void>,
   onScanProgress: subscribe<ScanProgress>(IPC.scanProgress),
   revealFinding: (findingId) => ipcRenderer.invoke(IPC.revealFinding, findingId) as Promise<boolean>,
-  copyCommand: (findingId) => ipcRenderer.invoke(IPC.copyCommand, findingId) as Promise<boolean>,
+  copyCommand: (findingId, optionId) => ipcRenderer.invoke(IPC.copyCommand, findingId, optionId) as Promise<boolean>,
   openSource: (url) => ipcRenderer.invoke(IPC.openSource, url) as Promise<boolean>,
   openFullDiskAccessSettings: () => ipcRenderer.invoke(IPC.openFullDiskAccessSettings) as Promise<void>,
   remove: (request) => ipcRenderer.invoke(IPC.remove, request) as Promise<RemovalResultView>,

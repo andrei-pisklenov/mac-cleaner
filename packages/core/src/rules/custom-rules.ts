@@ -61,6 +61,9 @@ export function customRuleProblems(rule: CustomRule, taken: ReadonlySet<string>)
       ? 'custom rules cannot delete for good with a tool command'
       : 'its action must be quarantine or report');
   }
+  if (r['cleanup'] !== undefined) {
+    reasons.push('custom rules cannot list cleanup commands; use a report action with one command');
+  }
   if (text(r['risk']) === '') {
     reasons.push('it needs a risk text (what the user accepts by removing it)');
   }

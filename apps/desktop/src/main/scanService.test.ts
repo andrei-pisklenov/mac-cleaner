@@ -3,7 +3,7 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import type { Exclusion, Finding, Rule } from '@mac-cleaner/core';
+import type { CleanupOption, Exclusion, Finding, Rule } from '@mac-cleaner/core';
 import { makeTempDir, writeTree } from '@mac-cleaner/core/testing';
 
 import { sourceUrlAllowlist, toFindingView } from './scanService.ts';
@@ -69,6 +69,75 @@ describe('toFindingView', () => {
     const command = { ...finding, action: { kind: 'command' as const, tool: ['docker'], args: ['builder', 'prune', '--all', '--force'], permanent: true as const } };
     expect(toFindingView(command).toolCommand).toBe('docker builder prune --all --force');
     expect(toFindingView(finding).toolCommand).toBeNull();
+  });
+});
+
+describe('cleanup commands', () => {
+  const option = (name: string): CleanupOption => ({
+    id: `models/one/${name}`,
+    template: 'models/one',
+    group: 'Models',
+    title: name,
+    command: `tool rm ${name}`,
+    effect: 'deletes',
+    deletes: 'd',
+    stays: 's',
+    asksFirst: false,
+    getBack: 'g',
+    frees: null,
+  });
+
+  it('reach the window with their explanations', () => {
+    expect(toFindingView(finding)).toMatchObject({ cleanup: [], cleanupNote: null });
+    const view = toFindingView({ ...finding, cleanup: [option('a')], cleanupNote: 'First this.' });
+    expect(view.cleanupNote).toBe('First this.');
+    expect(view.cleanup).toEqual([{
+      id: 'models/one/a',
+      group: 'Models',
+      title: 'a',
+      command: 'tool rm a',
+      replace: null,
+      effect: 'deletes',
+      deletes: 'd',
+      stays: 's',
+      asksFirst: false,
+      getBack: 'g',
+      warning: null,
+      frees: null,
+    }]);
+  });
+
+  it('are copied by ID from the latest scan, never another one\'s', async () => {
+    const home = await makeTempDir();
+    let names = ['a', 'b'];
+    const rule: Rule = {
+      id: 'test/models',
+      version: 1,
+      list: 'review',
+      title: 'T',
+      why: 'w',
+      after: 'a',
+      evidence: 'e',
+      sources: [],
+      action: { kind: 'report' },
+      cleanup: [{ ...option('NAME'), id: 'models/one' }],
+      roots: () => [],
+      find: () => Promise.resolve({
+        status: 'found',
+        candidates: [{ key: 'store', bytes: 1, facts: [], blockedBy: [], cleanup: names.map(option) }],
+      }),
+    };
+    const service = testScanner(home, { rules: [rule], appFolders: [], exclusions: () => [] });
+    expect(service.commandOf('test/models:store', 'models/one/a')).toBeNull();
+    await service.run(() => undefined);
+    expect(service.commandOf('test/models:store', 'models/one/a')).toBe('tool rm a');
+    expect(service.commandOf('test/models:store', null)).toBeNull();
+    expect(service.commandOf('test/models:other', 'models/one/a')).toBeNull();
+    // A scan that finished after the window showed the first one.
+    names = ['b'];
+    await service.run(() => undefined);
+    expect(service.commandOf('test/models:store', 'models/one/a')).toBeNull();
+    expect(service.commandOf('test/models:store', 'models/one/b')).toBe('tool rm b');
   });
 });
 

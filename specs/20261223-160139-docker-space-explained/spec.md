@@ -1,5 +1,8 @@
 # Feature Specification: Docker's space, explained
 
+**Later changed by**: [cleanup commands](../20261228-145953-cleanup-commands/spec.md): the item also shows every
+Docker cleanup command, for the user to run
+
 **Feature Branch**: none (built on `main`)
 
 **Created**: 2026-12-23

@@ -2,7 +2,7 @@ import { link, mkdir, readdir, readFile, stat, symlink, writeFile } from 'node:f
 import path from 'node:path';
 
 import { APP_SETTINGS_FILE, CLI_PLAN_FOLDER, formatNumber, setDisplayLocale } from '@mac-cleaner/core';
-import type { AppEntry, ScanContext } from '@mac-cleaner/core';
+import type { AppEntry, Rule, ScanContext } from '@mac-cleaner/core';
 import { writeTree } from '@mac-cleaner/core/testing';
 import { describe, expect, it } from 'vitest';
 
@@ -517,9 +517,66 @@ describe('scan (full report as text)', () => {
     expect(text).toContain('! deleted for good by the tool itself; cannot be quarantined');
     expect(text).toContain('$ run it yourself: docker image prune');
     expect(text).toContain('⏸ waits: App c is running; quit it first');
+    expect(text).not.toContain('clean it yourself in Terminal');
     expect(text).toContain('APPS (2) · largest first, with their data');
     expect(text).toMatch(/Not opened for 180\+ days:\n {2}Old App/);
     expect(text).toContain('No Spotlight date (not the same as unused): Quiet App');
+  });
+
+  it('prints every cleanup command with its explanation; the summary has none of it', async () => {
+    const t = await testCli();
+    const base = { group: 'Volumes', template: 'v/one' } as const;
+    const list = { ...base, id: 'v/list', template: 'v/list', title: 'See', command: 'tool ls', effect: 'lists', shows: 'names.' } as const;
+    const one = {
+      ...base,
+      id: 'v/one',
+      title: 'One',
+      command: 'tool rm NAME',
+      replace: 'NAME',
+      effect: 'deletes',
+      deletes: 'it.',
+      stays: 'the rest.',
+      asksFirst: false,
+      getBack: 'No.',
+      warning: 'Careful.',
+      frees: 2_000_000,
+    } as const;
+    const rule: Rule = {
+      id: 'test/volumes',
+      version: 1,
+      list: 'review',
+      title: 'Volumes',
+      why: 'w',
+      after: 'a',
+      sources: [],
+      evidence: 'e',
+      action: { kind: 'report' },
+      cleanup: [list, one],
+      roots: () => [],
+      find: () => Promise.resolve({
+        status: 'found',
+        candidates: [{ key: 'v', bytes: 1, facts: [], blockedBy: [], cleanup: [list, one], cleanupNote: 'Open it first.' }],
+      }),
+    };
+    const env = { ...t.env, rules: [rule] };
+    expect(await runCli(['scan'], env)).toBe(EXIT.ok);
+    expect(t.output()).toContain([
+      '      $ clean it yourself in Terminal (Mac Cleaner never runs these):',
+      '        Open it first.',
+      '        Volumes',
+      '          See: tool ls (only shows)',
+      '            Shows: names.',
+      '          One (frees 2.0 MB): tool rm NAME',
+      '            Replace NAME with the real name.',
+      '            ! Careful.',
+      '            Deletes: it.',
+      '            Stays: the rest.',
+      '            Asks first: no',
+      '            Can you get it back: No.',
+    ].join('\n'));
+    const before = t.output().length;
+    expect(await runCli(['scan', '--summary', '--json'], env)).toBe(EXIT.ok);
+    expect(t.output().slice(before)).not.toMatch(/tool rm|cleanup/);
   });
 });
 

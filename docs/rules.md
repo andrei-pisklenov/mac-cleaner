@@ -7,7 +7,7 @@ Every rule Mac Cleaner knows, generated from the rule files in `packages/core/sr
 rule is written the way it is, with the sources checked, is in [rules-evidence.md](rules-evidence.md);
 how removal works is in the [guarded removal spec](../specs/20261127-160314-guarded-removal/spec.md).
 
-Rule set version 17 · 46 rules: 14 Safe, 29 Needs review, 3 System.
+Rule set version 18 · 46 rules: 14 Safe, 29 Needs review, 3 System.
 
 | Rule | List | ID |
 | --- | --- | --- |
@@ -297,74 +297,114 @@ Safe · rule version 1
 
 ### Docker's disk space (`docker/disk`)
 
-Needs review · rule version 1
+Needs review · rule version 2
 
 **Why:** Docker Desktop keeps its images, containers, volumes and build cache in one disk file in this folder. It is listed so you can see how much space Docker uses; the size is not added to any total here, because the Apps list and the other Docker items already count it.
 
-**After removal:** Mac Cleaner never removes it. Remove what you do not need in Docker itself: the space returns to macOS when Docker makes its disk file smaller, which can take a few minutes while Docker runs. Docker's Mac FAQ also has a command that asks for it at once.
+**After removal:** Mac Cleaner never removes it. Remove what you do not need with Docker's own commands: the space returns to macOS when Docker makes its disk file smaller, which can take a few minutes while Docker runs. Docker's Mac FAQ also has a command that asks for it at once.
 
 **Before you remove:** It holds everything in Docker: images, containers and volumes. Volumes can hold the only copy of a database or uploads. Do not delete this folder or its Docker.raw file by hand.
 
-**Removal:** Shown only, with the command to run yourself: `docker system df -v`.
+**Removal:** Shown only: Mac Cleaner does not remove it; you do that yourself.
+
+**Commands to run yourself in Terminal** (Mac Cleaner never runs them):
+
+- Containers, See the names: `docker ps -a`. Only shows: all containers with their names; "Exited" means stopped.
+- Containers, One container: `docker container rm CONTAINER_NAME`. Deletes: this container and every file saved inside it. Docker refuses while it runs. Stays: its image and its volumes. Its volumes may then look unused. Asks first: no. Can you get it back: The container can be made again from its image. Files that were only inside it are gone for good.
+- Containers, All stopped containers: `docker container prune`. Deletes: every stopped container and every file saved inside them. Stays: running containers, all images and all volumes. Volumes of the deleted containers may then look unused. Asks first: yes. Can you get it back: The container can be made again from its image. Files that were only inside it are gone for good.
+- Images, See the names: `docker image ls`. Only shows: all images with their names and sizes. Images share parts, so removing one can free less than its size.
+- Images, One image: `docker image rm IMAGE_NAME`. Deletes: this name, and the image itself when it has no other name. Docker refuses while a container uses it, also a stopped one. Stays: containers, volumes and the parts other images share. Asks first: no. Can you get it back: Images from a registry can be pulled again while they are still published. Images you built must be built again.
+- Images, All images no container uses: `docker image prune -a`. Deletes: every image that no container, running or stopped, uses. Stays: images in use, all containers and all volumes. Asks first: yes. Can you get it back: Images from a registry can be pulled again while they are still published. Images you built must be built again.
+- Volumes, See the unused ones: `docker volume ls --filter dangling=true`. Only shows: the volumes no container uses. A long random name means a volume without a name of its own.
+- Volumes, One volume: `docker volume rm VOLUME_NAME`. Deletes: this volume and all data in it. Docker refuses while a container uses it, also a stopped one. Stays: everything else. Asks first: no. Can you get it back: No. Without a backup the data is gone for good.
+- Volumes, All unused volumes without a name: `docker volume prune`. Deletes: every unused volume that Docker named itself, with all data in it. Stays: volumes with a name of their own, and volumes a container uses. Asks first: yes. Can you get it back: No. Without a backup the data is gone for good.
+- Volumes, All unused volumes: `docker volume prune -a`. **Not advised: this also deletes volumes with a name, which can hold the only copy of a database.** Deletes: every volume no container uses, with all data in it. Stays: volumes a container uses, containers and images. Asks first: yes. Can you get it back: No. Without a backup the data is gone for good.
+- Everything unused except volumes, Containers, images, networks and build cache: `docker system prune -a`. Deletes: all stopped containers with the files inside them, all images no running container uses, unused networks and the build cache. Stays: running containers with their images, and all volumes. More volumes may then look unused. Asks first: yes. Can you get it back: Mostly: images are pulled or built again and builds are slower at first. Files that were only inside a container are gone for good.
 
 **Sources:**
 
 - [FAQs for Docker Desktop for Mac | Docker Docs](https://docs.docker.com/desktop/troubleshoot-and-support/faqs/macfaqs/) (official documentation)
 - [docker system df | Docker Docs](https://docs.docker.com/reference/cli/docker/system/df/) (official documentation)
+- [Prune unused Docker objects | Docker Docs](https://docs.docker.com/engine/manage-resources/pruning/) (official documentation)
+- [docker system prune | Docker Docs](https://docs.docker.com/reference/cli/docker/system/prune/) (official documentation)
 
 **Evidence:** [rules-evidence.md#40-docker-desktops-disk-librarycontainerscomdockerdocker](rules-evidence.md#40-docker-desktops-disk-librarycontainerscomdockerdocker)
 
 ### Docker images not used by a container (`docker/unused-images`)
 
-Needs review · rule version 2
+Needs review · rule version 3
 
 **Why:** Images that no container, running or stopped, uses.
 
 **After removal:** Docker pulls or builds them again when a container needs them.
 
-**Before you remove:** Images from a registry can be pulled again; images you built yourself are gone until you build them again. The app only shows the command; you run it yourself.
+**Before you remove:** Images from a registry can be pulled again; images you built yourself are gone until you build them again.
 
-**Removal:** Shown only, with the command to run yourself: `docker image prune -a`.
+**Removal:** Shown only: Mac Cleaner does not remove it; you do that yourself.
+
+**Commands to run yourself in Terminal** (Mac Cleaner never runs them):
+
+- Images, See the names: `docker image ls`. Only shows: all images with their names and sizes. Images share parts, so removing one can free less than its size.
+- Images, One image: `docker image rm IMAGE_NAME`. Deletes: this name, and the image itself when it has no other name. Docker refuses while a container uses it, also a stopped one. Stays: containers, volumes and the parts other images share. Asks first: no. Can you get it back: Images from a registry can be pulled again while they are still published. Images you built must be built again.
+- Images, All images no container uses: `docker image prune -a`. Deletes: every image that no container, running or stopped, uses. Stays: images in use, all containers and all volumes. Asks first: yes. Can you get it back: Images from a registry can be pulled again while they are still published. Images you built must be built again.
 
 **Sources:**
 
 - [Prune unused Docker objects | Docker Docs](https://docs.docker.com/engine/manage-resources/pruning/) (official documentation)
+- [docker image rm | Docker Docs](https://docs.docker.com/reference/cli/docker/image/rm/) (official documentation)
+- [docker image prune | Docker Docs](https://docs.docker.com/reference/cli/docker/image/prune/) (official documentation)
 
 **Evidence:** [rules-evidence.md#25-docker-unused-images-stopped-containers-unused-volumes](rules-evidence.md#25-docker-unused-images-stopped-containers-unused-volumes)
 
 ### Stopped Docker containers (`docker/stopped-containers`)
 
-Needs review · rule version 2
+Needs review · rule version 3
 
 **Why:** Containers that are not running.
 
 **After removal:** They are gone, together with any changes made inside them.
 
-**Before you remove:** Anything saved inside a stopped container (not in a volume) is lost. The app only shows the command.
+**Before you remove:** Anything saved inside a stopped container (not in a volume) is lost.
 
-**Removal:** Shown only, with the command to run yourself: `docker container prune`.
+**Removal:** Shown only: Mac Cleaner does not remove it; you do that yourself.
+
+**Commands to run yourself in Terminal** (Mac Cleaner never runs them):
+
+- Containers, See the names: `docker ps -a`. Only shows: all containers with their names; "Exited" means stopped.
+- Containers, One container: `docker container rm CONTAINER_NAME`. Deletes: this container and every file saved inside it. Docker refuses while it runs. Stays: its image and its volumes. Its volumes may then look unused. Asks first: no. Can you get it back: The container can be made again from its image. Files that were only inside it are gone for good.
+- Containers, All stopped containers: `docker container prune`. Deletes: every stopped container and every file saved inside them. Stays: running containers, all images and all volumes. Volumes of the deleted containers may then look unused. Asks first: yes. Can you get it back: The container can be made again from its image. Files that were only inside it are gone for good.
 
 **Sources:**
 
 - [Prune unused Docker objects | Docker Docs](https://docs.docker.com/engine/manage-resources/pruning/) (official documentation)
+- [docker container rm | Docker Docs](https://docs.docker.com/reference/cli/docker/container/rm/) (official documentation)
+- [docker container prune | Docker Docs](https://docs.docker.com/reference/cli/docker/container/prune/) (official documentation)
 
 **Evidence:** [rules-evidence.md#25-docker-unused-images-stopped-containers-unused-volumes](rules-evidence.md#25-docker-unused-images-stopped-containers-unused-volumes)
 
 ### Docker volumes not used by a container (`docker/unused-volumes`)
 
-Needs review · rule version 2
+Needs review · rule version 3
 
 **Why:** Volumes no container uses. Docker never removes volumes by itself, because they hold data.
 
 **After removal:** The data in them is gone for good.
 
-**Before you remove:** Volumes hold data such as databases and uploads. Once removed they cannot be restored. Check each volume first with "docker volume ls".
+**Before you remove:** Volumes hold data such as databases and uploads. Once removed they cannot be restored. Check each volume first.
 
-**Removal:** Shown only, with the command to run yourself: `docker volume prune -a`.
+**Removal:** Shown only: Mac Cleaner does not remove it; you do that yourself.
+
+**Commands to run yourself in Terminal** (Mac Cleaner never runs them):
+
+- Volumes, See the unused ones: `docker volume ls --filter dangling=true`. Only shows: the volumes no container uses. A long random name means a volume without a name of its own.
+- Volumes, One volume: `docker volume rm VOLUME_NAME`. Deletes: this volume and all data in it. Docker refuses while a container uses it, also a stopped one. Stays: everything else. Asks first: no. Can you get it back: No. Without a backup the data is gone for good.
+- Volumes, All unused volumes without a name: `docker volume prune`. Deletes: every unused volume that Docker named itself, with all data in it. Stays: volumes with a name of their own, and volumes a container uses. Asks first: yes. Can you get it back: No. Without a backup the data is gone for good.
+- Volumes, All unused volumes: `docker volume prune -a`. **Not advised: this also deletes volumes with a name, which can hold the only copy of a database.** Deletes: every volume no container uses, with all data in it. Stays: volumes a container uses, containers and images. Asks first: yes. Can you get it back: No. Without a backup the data is gone for good.
 
 **Sources:**
 
 - [Prune unused Docker objects | Docker Docs](https://docs.docker.com/engine/manage-resources/pruning/) (official documentation)
+- [docker volume rm | Docker Docs](https://docs.docker.com/reference/cli/docker/volume/rm/) (official documentation)
 - [docker volume prune | Docker Docs](https://docs.docker.com/reference/cli/docker/volume/prune/) (official documentation)
 
 **Evidence:** [rules-evidence.md#25-docker-unused-images-stopped-containers-unused-volumes](rules-evidence.md#25-docker-unused-images-stopped-containers-unused-volumes)
@@ -507,7 +547,7 @@ Needs review · rule version 2
 
 ### Ollama models (`ml-models/ollama`)
 
-Needs review · rule version 1
+Needs review · rule version 2
 
 **Why:** Local AI models Ollama downloaded. Ollama documents removing them with "ollama rm" and getting them back with "ollama pull".
 
@@ -516,6 +556,11 @@ Needs review · rule version 1
 **Before you remove:** Models you built yourself from a Modelfile, or imported by hand, cannot simply be pulled again.
 
 **Removal:** Moves to quarantine (restorable) or the Trash after a tick for each warning and the typed word `delete`; never deleted for good from its list.
+
+**Commands to run yourself in Terminal** (Mac Cleaner never runs them):
+
+- Models, One model: `ollama rm MODEL_NAME`. Deletes: this model. It is deleted at once, and stopped first if it is in use. Stays: your other models and the files they share with it. Asks first: no. Can you get it back: A model from Ollama's library can be downloaded again with "ollama pull" while it is still published. One you built or imported yourself cannot.
+- Models, All models: `ollama rm MODEL_NAME MODEL_NAME`. Deletes: every model named in the command. They are deleted at once, and stopped first if they are in use. Stays: Ollama itself, with its settings and history. Asks first: no. Can you get it back: A model from Ollama's library can be downloaded again with "ollama pull" while it is still published. One you built or imported yourself cannot.
 
 **Sources:**
 
