@@ -3,10 +3,10 @@
 // ~/Library/Caches (Playwright's browsers live there), it has no bundle ID for some apps outside
 // /Applications, and it never lists helpers and extensions inside app bundles. So the answer is
 // the union of several sources, and when one of them cannot be asked the answer is "unknown".
-import { lstat, readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { createLimiter } from '../limit.ts';
+import { lstat, readdir, readFile } from '../reads.ts';
 import { defaultAppFolders, findApps } from './folders.ts';
 
 export interface RunResult {

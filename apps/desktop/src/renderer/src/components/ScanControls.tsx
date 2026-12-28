@@ -1,7 +1,7 @@
 import type { JSX } from 'react';
 
 import type { ScanProgress } from '../../../shared/api.ts';
-import { progressText } from '../model/progress.ts';
+import { progressText, waitingText } from '../model/progress.ts';
 import { reportOf } from '../model/scan.ts';
 import type { ScanControl, ScanState } from '../model/scan.ts';
 import { Icon } from './icons.tsx';
@@ -46,6 +46,9 @@ export function ScanProgressCard({ progress }: { progress: ScanProgress | null }
       >
         <div style={{ width: `${progress === null ? 2 : Math.max(2, (progress.done / progress.total) * 100)}%` }} />
       </div>
+      {progress?.waitingFor != null && (
+        <p className="muted small" data-testid="scan-waiting">{waitingText(progress.waitingFor)}</p>
+      )}
     </section>
   );
 }

@@ -1,6 +1,6 @@
 // What every command gets: everything the CLI touches comes in through CliEnv, so tests run every
 // command on a fake home with a fake removal module. main.ts builds the real environment.
-import type { AppEntry, ExclusionsRead, Rule, ScanContext, ScanHooks } from '@mac-cleaner/core';
+import type { AppEntry, ExclusionsRead, Rule, ScanContext, ScanRunner } from '@mac-cleaner/core';
 
 import type { RemovalPort } from './removal-port.ts';
 import type { Thresholds } from './thresholds.ts';
@@ -17,9 +17,13 @@ export interface CliEnv {
   scanContext: (thresholds?: Thresholds) => ScanContext;
   rules: readonly Rule[];
   rulesVersion: number;
+  /**
+   * Scans, and runs the rules again before a removal, in a process of its own (main.ts), which a folder
+   * macOS never answers for cannot hold up for good. Tests leave it out: they scan in this process.
+   */
+  runner?: ScanRunner;
+  /** The installed apps, when there is no runner. */
   listApps: (ctx: ScanContext) => Promise<AppEntry[]>;
-  /** How scans measure: main.ts measures in separate processes; tests leave it out. */
-  scanHooks?: ScanHooks;
   /** "Never suggest this" from the app's settings file; they hide findings everywhere here. */
   exclusions: () => Promise<ExclusionsRead>;
   removal: RemovalPort;

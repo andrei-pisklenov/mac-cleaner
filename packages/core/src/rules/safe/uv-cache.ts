@@ -1,7 +1,7 @@
-import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { tildify } from '../../paths.ts';
+import { readFile } from '../../reads.ts';
 import type { ProcessInfo } from '../../system/probe.ts';
 import {
   blockWhileRunning,

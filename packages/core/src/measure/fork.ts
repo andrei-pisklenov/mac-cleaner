@@ -26,7 +26,10 @@ export function forkMeasureWorker(): MeasureWorker {
       child.once('error', listener);
     },
     kill: () => {
-      child.kill();
+      child.kill('SIGKILL');
+      // A process that does not end must not keep this one running.
+      child.unref();
+      child.channel?.unref();
     },
   };
 }

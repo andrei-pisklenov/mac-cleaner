@@ -4,7 +4,8 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import type { Finding, ScanReport } from '@mac-cleaner/core';
+import { localScanRunner } from '@mac-cleaner/core';
+import type { Finding, ScanReport, ScanRunner } from '@mac-cleaner/core';
 import { makeTempDir, writeTree } from '@mac-cleaner/core/testing';
 
 import type { LargeFoldersProgress, LargeFolderView } from '../shared/api.ts';
@@ -32,10 +33,12 @@ function finding(id: string, list: Finding['list'], realPath: string, bytes: num
   };
 }
 
+interface TestScanner { busy: boolean; latestReport: ScanReport | null; runner: Pick<ScanRunner, 'measureTree'> }
+
 interface Setup {
   home: string;
   service: LargeFoldersService;
-  scanner: { busy: boolean; latestReport: ScanReport | null };
+  scanner: TestScanner;
 }
 
 async function setup(): Promise<Setup> {
@@ -47,7 +50,11 @@ async function setup(): Promise<Setup> {
     'Library/Mail/V10/x.emlx': 900_000,
     'notes.txt': 5_000,
   });
-  const scanner: { busy: boolean; latestReport: ScanReport | null } = { busy: false, latestReport: null };
+  const scanner: TestScanner = {
+    busy: false,
+    latestReport: null,
+    runner: localScanRunner({ rules: [], isolated: true }),
+  };
   return { home, scanner, service: new LargeFoldersService({ home, scanner, depth: 2 }) };
 }
 
@@ -60,6 +67,35 @@ async function open(service: LargeFoldersService, id: string | null, fresh = fal
 }
 
 describe('LargeFoldersService', () => {
+  it('says what the walk waits for, and names the folders it skipped until they are measured again', async () => {
+    const { home, scanner, service } = await setup();
+    const local = scanner.runner;
+    const stuck = path.join(home, 'Library', 'Caches');
+    let answers = false;
+    scanner.runner = {
+      measureTree: async (root, options, hooks) => {
+        if (!answers) {
+          hooks?.onWaiting?.(stuck);
+          hooks?.onWaiting?.(null);
+        }
+        return { tree: (await local.measureTree(root, options, hooks)).tree, skipped: answers ? [] : [stuck] };
+      },
+    };
+    const waited: (string | null)[] = [];
+    const first = await service.open(null, true, (p) => waited.push(p.waitingFor));
+    expect(waited).toContain('~/Library/Caches');
+    expect(waited.at(-1)).toBeNull();
+    const view = first.status === 'done' ? first.view : null;
+    expect(view?.skipped).toEqual(['~/Library/Caches']);
+    const library = view?.children.find((c) => c.name === 'Library');
+    const projects = view?.children.find((c) => c.name === 'Projects');
+    expect((await open(service, projects?.id ?? '')).skipped).toEqual([]);
+    expect((await open(service, library?.id ?? '')).skipped).toEqual(['~/Library/Caches']);
+    answers = true;
+    expect((await open(service, library?.id ?? '', true)).skipped).toEqual([]);
+    expect((await open(service, null)).skipped).toEqual([]);
+  });
+
   it('shows the home folder\'s folders by size with ~ paths and no absolute path', async () => {
     const { home, service } = await setup();
     const view = await open(service, null);

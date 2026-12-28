@@ -1,6 +1,6 @@
-import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 
+import { readdir } from '../../reads.ts';
 import type { ProcessInfo } from '../../system/probe.ts';
 import { blockWhileRunning, isRealFolder, plural } from '../helpers.ts';
 import { NPM_SOURCES, npmLocationOnce } from '../shared/npm-location.ts';

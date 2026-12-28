@@ -1,10 +1,10 @@
 // The temporary environments of "pipx run", never pipx's key file and locks in the same folder.
 // Needs review: pipx documents that it rebuilds them, not deleting them by hand.
 // Evidence: docs/rules-evidence.md, section 39.
-import { lstat, readdir } from 'node:fs/promises';
 import path from 'node:path';
 
 import { formatNumber } from '../../format.ts';
+import { lstat, readdir } from '../../reads.ts';
 import type { ProcessInfo } from '../../system/probe.ts';
 import { blockWhileRunning, daysSince, isRealFolder, plural } from '../helpers.ts';
 import { EVIDENCE } from '../sources.ts';

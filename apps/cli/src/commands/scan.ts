@@ -148,9 +148,8 @@ export async function scanCommand(env: CliEnv, args: Args): Promise<number> {
   }
   const ctx = env.scanContext(args.thresholds);
   const started = performance.now();
-  const scanned = await scanExcluded(env, env.rules, ctx);
-  const { report } = scanned;
-  const apps = await env.listApps(ctx);
+  const scanned = await scanExcluded(env, env.rules, ctx, { apps: true });
+  const { report, apps } = scanned;
   const seconds = (performance.now() - started) / 1000;
   const asJson = args.flags.has('--json');
   const hidden = { items: scanned.hidden.length, bytes: scanned.hiddenBytes };

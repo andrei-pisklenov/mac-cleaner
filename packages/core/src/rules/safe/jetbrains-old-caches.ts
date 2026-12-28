@@ -1,7 +1,7 @@
-import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 
 import { formatNumber } from '../../format.ts';
+import { readdir } from '../../reads.ts';
 import { blockWhileRunning, daysSince, isRealFolder, shallowNewestChange } from '../helpers.ts';
 import { installedBuild, installedJetBrainsVersions } from '../shared/jetbrains.ts';
 import { EVIDENCE } from '../sources.ts';

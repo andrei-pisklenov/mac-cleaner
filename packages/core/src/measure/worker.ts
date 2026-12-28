@@ -15,6 +15,7 @@ serveMeasurements({
   },
 });
 // The parent's end of the channel closing (the scan is over, or the parent died) ends this process.
+// Not process.exit(): that waits for a read macOS does not answer (reads.ts).
 process.on('disconnect', () => {
-  process.exit(0);
+  process.kill(process.pid, 'SIGKILL');
 });

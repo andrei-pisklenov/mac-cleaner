@@ -2,6 +2,7 @@ import path from 'node:path';
 
 import { isStrictlyInside, tildify } from '../../paths.ts';
 import { formatNumber } from '../../format.ts';
+import { noticingSkipped, rememberReads } from '../../reads.ts';
 import { daysBefore, daysSince, perScan, shortList } from '../helpers.ts';
 import { newestGitChange, newestInstall, newestOwnChange } from '../shared/projects/activity.ts';
 import { gitFact, inactivityFact, projectUse, syncedFolderWarnings, unreadableFoldersWarnings } from '../shared/projects/candidate.ts';
@@ -39,17 +40,17 @@ async function activityOf(
   modules: string,
   git: GitInfo | null,
   cutoffMs: number,
-  ownCache: Map<string, Promise<Activity>>,
+  ownCache: Map<string, () => Promise<Activity>>,
   signal?: AbortSignal,
 ): Promise<Verdict> {
   // The walk stops early at the first file newer than the cutoff, so its answer holds for one cutoff only.
   const cacheKey = `${String(cutoffMs)}:${lockRoot}`;
   let own = ownCache.get(cacheKey);
   if (own === undefined) {
-    own = newestOwnChange(lockRoot, cutoffMs, signal);
+    own = rememberReads(newestOwnChange(lockRoot, cutoffMs, signal));
     ownCache.set(cacheKey, own);
   }
-  const ownActivity = await own;
+  const ownActivity = await own();
   const installMs = await newestInstall(modules);
   const signals: [number, string][] = [
     [ownActivity.newestMs, 'a project file'],
@@ -82,33 +83,32 @@ const outcomeFor = perScan(async (ctx: ScanContext): Promise<RuleOutcome> => {
     return { status: 'none', reason: 'No project with node_modules in your home folder' };
   }
   const home = await homeRegistries(ctx);
-  const ownCache = new Map<string, Promise<Activity>>();
+  const ownCache = new Map<string, () => Promise<Activity>>();
   const candidates: Candidate[] = [];
   let withoutLockfile = 0;
   let active = 0;
 
-  for (const { modules, project } of found) {
-    ctx.signal?.throwIfAborted();
+  const consider = async ({ modules, project }: (typeof found)[number]): Promise<void> => {
     const root = roots.find((r) => isStrictlyInside(modules, r));
     if (root === undefined || linkTargets.some((t) => t === modules || isStrictlyInside(t, modules))) {
-      continue; // Outside the roots, or a symbolic link elsewhere points into it.
+      return; // Outside the roots, or a symbolic link elsewhere points into it.
     }
     const lock = await lockRootOf(project, root);
     if (lock === null) {
       withoutLockfile += 1;
-      continue;
+      return;
     }
     const git = await gitInfoOf(project, root);
     const tracked = await tracksModules(git, modules);
     if (tracked !== false) {
-      continue; // Committed to git (or not checkable): it is part of the project's files.
+      return; // Committed to git (or not checkable): it is part of the project's files.
     }
     const days = git?.worktree === true ? worktreeDays : projectDays;
     const cutoffMs = daysBefore(ctx, days);
     const verdict = await activityOf(lock.root, modules, git, cutoffMs, ownCache, ctx.signal);
     if (verdict.incomplete || verdict.newestMs > cutoffMs) {
       active += 1;
-      continue;
+      return;
     }
     const ageDays = daysSince(ctx, verdict.newestMs);
     const manifest = await readPackageJson(project);
@@ -172,6 +172,15 @@ const outcomeFor = perScan(async (ctx: ScanContext): Promise<RuleOutcome> => {
       // One row per project: a workspace's (or worktree's) folders all install from its lockfile.
       group: { key: path.relative(ctx.home, lock.root), title: `node_modules of ${path.basename(lock.root)}`, path: lock.root },
     });
+  };
+
+  for (const item of found) {
+    ctx.signal?.throwIfAborted();
+    // A project that holds or needs a folder macOS did not answer for is left out; the others stay.
+    const offered = candidates.length;
+    if ((await noticingSkipped(() => consider(item))).skipped) {
+      candidates.length = offered;
+    }
   }
 
   if (candidates.length === 0) {

@@ -42,6 +42,8 @@ export interface LargeFolderView {
   measuredAt: string;
   /** False before the first scan: whether rules cover a folder is not known then. */
   scanned: boolean;
+  /** Folders in here that were skipped because macOS did not answer for them, with ~. */
+  skipped: string[];
 }
 
 export type LargeFoldersResult =
@@ -67,4 +69,6 @@ export interface LargeFoldersProgress {
   fraction: number | null;
   /** Null on a first walk and in the first seconds of the others. */
   timeLeft: LargeFoldersTimeLeft | null;
+  /** The folder macOS has not answered for during the last seconds, with ~, or null. */
+  waitingFor: string | null;
 }

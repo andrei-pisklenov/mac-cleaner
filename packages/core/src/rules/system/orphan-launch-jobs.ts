@@ -1,9 +1,10 @@
-import { access, constants, lstat, readdir, stat } from 'node:fs/promises';
+import { constants } from 'node:fs/promises';
 import path from 'node:path';
 
 import { ownerAllowed } from '../../candidate-path.ts';
 import { formatNumber } from '../../format.ts';
 import { isStrictlyInside } from '../../paths.ts';
+import { access, lstat, readdir, stat } from '../../reads.ts';
 import { plistValue, shownPath, systemPath } from '../helpers.ts';
 import { EVIDENCE } from '../sources.ts';
 import type { Candidate, Rule, ScanContext } from '../types.ts';

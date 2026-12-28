@@ -4,7 +4,7 @@ import path from 'node:path';
 import { makeTempDir } from '@mac-cleaner/core/testing';
 import { describe, expect, it } from 'vitest';
 
-import { classifyProbes, fullDiskAccessProbes } from './fullDiskAccess.ts';
+import { checkFullDiskAccess, classifyProbes, fullDiskAccessProbes } from './fullDiskAccess.ts';
 
 describe('classifyProbes', () => {
   it('reports granted when any probe was readable', () => {
@@ -30,5 +30,25 @@ describe('fullDiskAccessProbes', () => {
       const inHome = probe.path.startsWith(`${home}${path.sep}`);
       expect(inHome || probe.path === '/Library/Application Support/com.apple.TCC').toBe(true);
     }
+  });
+});
+
+describe('checkFullDiskAccess', () => {
+  it('is unknown when macOS does not answer, and starts no second check meanwhile', async () => {
+    let asked = 0;
+    let answer: (outcome: string) => void = () => undefined;
+    const slow = (): Promise<string> => {
+      asked += 1;
+      return new Promise((resolve) => {
+        answer = resolve;
+      });
+    };
+    expect(await checkFullDiskAccess('/fake', 20, slow)).toBe('unknown');
+    expect(await checkFullDiskAccess('/fake', 20, slow)).toBe('unknown');
+    expect(asked).toBe(1);
+    const third = checkFullDiskAccess('/fake', 5_000, slow);
+    answer('ok');
+    expect(await third).toBe('granted');
+    expect(await checkFullDiskAccess('/fake', 5_000, () => Promise.resolve('EPERM'))).toBe('denied');
   });
 });

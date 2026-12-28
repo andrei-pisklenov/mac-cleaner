@@ -1,10 +1,10 @@
 // Docker Desktop's data folder, for its size: report only, also while Docker is closed. The other
 // Docker rules need a running engine, so without this one tens of gigabytes would only show as
 // "not checked". Evidence: section 40.
-import { readlink } from 'node:fs/promises';
 import path from 'node:path';
 
 import { DOCKER_DESKTOP_FOLDER, DOCKER_DESKTOP_HOLDS, DOCKER_DESKTOP_ID, DOCKER_DESKTOP_SOCKET } from '../../docker-desktop.ts';
+import { readlink } from '../../reads.ts';
 import { realPathOrNull } from '../../realpath.ts';
 import { appFolders, isRealFolder } from '../helpers.ts';
 import { DOCKER_CLEANUP, SYSTEM_PRUNE, VOLUME_WARNING } from '../shared/docker-cleanup.ts';

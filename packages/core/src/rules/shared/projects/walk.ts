@@ -6,11 +6,11 @@
 // git.ts and activity.ts read a few small files (package.json, .gitignore, the git index) and
 // never open anything inside node_modules.
 import type { BigIntStats, Dirent } from 'node:fs';
-import { lstat, readdir } from 'node:fs/promises';
 import path from 'node:path';
 
 import { contentsDenied, SYNCED_TOP } from '../../../deny.ts';
 import { createLimiter } from '../../../limit.ts';
+import { lstat, noticingSkipped, readdir } from '../../../reads.ts';
 import { realPathOrNull } from '../../../realpath.ts';
 import { isMissingError, perScan } from '../../helpers.ts';
 import type { ScanContext } from '../../types.ts';
@@ -102,6 +102,8 @@ interface Discovery {
    * ~/Documents without Full Disk Access): what is inside them was not seen. Real paths, sorted.
    */
   unreadable: string[];
+  /** Some of `unreadable` are folders macOS did not answer for (reads.ts). */
+  blocked: boolean;
 }
 
 function isPackage(name: string): boolean {
@@ -195,6 +197,74 @@ export function forgetProjectWalk(): void {
   lastWalk = null;
 }
 
+/**
+ * The last walk as text, for the next process that walks this home: a scan runs in a process of its
+ * own (scan-process/), and a removal's re-check in another. Null when there is none.
+ */
+export function exportProjectWalk(): string | null {
+  if (lastWalk === null) {
+    return null;
+  }
+  const folders = [...lastWalk.folders].map(([folder, v]) => [
+    folder,
+    String(v.dev),
+    String(v.ino),
+    String(v.ctimeNs),
+    v.racy,
+    v.unreadable,
+    v.denied,
+    v.modules,
+    v.nvmrc,
+    v.artifacts.map((a) => [a.name, a.beside]),
+    v.links,
+    v.children,
+  ]);
+  return JSON.stringify({ version: 1, home: lastWalk.home, folders });
+}
+
+type WalkRow = [
+  string,
+  string,
+  string,
+  string,
+  boolean,
+  boolean,
+  boolean,
+  boolean,
+  boolean,
+  [string, string[]][],
+  string[],
+  string[],
+];
+
+/** Takes over a walk another process exported. Text it cannot use only makes the next walk slower. */
+export function importProjectWalk(text: string): void {
+  try {
+    const walk = JSON.parse(text) as { version: number; home: string; folders: WalkRow[] };
+    if (walk.version !== 1) {
+      return;
+    }
+    const folders = new Map(walk.folders.map((
+      [folder, dev, ino, ctimeNs, racy, unreadable, denied, modules, nvmrc, artifacts, links, children],
+    ): [string, FolderVisit] => [folder, {
+      dev: BigInt(dev),
+      ino: BigInt(ino),
+      ctimeNs: BigInt(ctimeNs),
+      racy,
+      unreadable,
+      denied,
+      modules,
+      nvmrc,
+      artifacts: artifacts.map(([name, beside]) => ({ name, beside })),
+      links,
+      children,
+    }]));
+    lastWalk = { home: walk.home, folders };
+  } catch {
+    lastWalk = null;
+  }
+}
+
 /** How many folders the latest walk listed and how many it reused (for tests and measurements). */
 export function projectWalkCounts(): { listed: number; reused: number } {
   return { ...lastCounts };
@@ -284,9 +354,11 @@ export async function discoverProjects(ctx: ScanContext): Promise<Discovery> {
   const startedNs = BigInt(ctx.now.getTime()) * 1_000_000n;
   const previous = lastWalk?.home === ctx.home ? lastWalk.folders : null;
   const visited = new Map<string, FolderVisit>();
-  const listedRoots = await searchRoots(ctx);
-  const roots = listedRoots ?? [];
-  const unreadable: string[] = listedRoots === null ? [ctx.home] : [];
+  // Folders macOS did not answer for (reads.ts) go to `unreadable`, which every rule that uses this
+  // walk looks at, so meeting them here does not count against the whole rule.
+  const search = await noticingSkipped(() => searchRoots(ctx));
+  const roots = search.value ?? [];
+  const unreadable: string[] = search.value === null || search.skipped ? [ctx.home] : [];
   const found: FoundModules[] = [];
   const artifacts: FoundArtifact[] = [];
   const nvmrcFiles: string[] = [];
@@ -341,18 +413,20 @@ export async function discoverProjects(ctx: ScanContext): Promise<Discovery> {
     }));
   };
 
-  for (const root of roots) {
-    let rootStats: BigIntStats;
-    try {
-      rootStats = await lstat(root, { bigint: true });
-    } catch (error) {
-      if (!isMissingError(error)) {
-        unreadable.push(root);
+  const walked = await noticingSkipped(async () => {
+    for (const root of roots) {
+      let rootStats: BigIntStats;
+      try {
+        rootStats = await lstat(root, { bigint: true });
+      } catch (error) {
+        if (!isMissingError(error)) {
+          unreadable.push(root);
+        }
+        continue;
       }
-      continue;
+      await visit(root, rootStats, 1);
     }
-    await visit(root, rootStats, 1);
-  }
+  });
   found.sort((a, b) => a.modules.localeCompare(b.modules));
   artifacts.sort((a, b) => a.path.localeCompare(b.path));
   nvmrcFiles.sort();
@@ -362,7 +436,16 @@ export async function discoverProjects(ctx: ScanContext): Promise<Discovery> {
   if (!walk.truncated) {
     lastWalk = { home: ctx.home, folders: visited };
   }
-  return { roots, found, artifacts, nvmrcFiles, linkTargets, truncated: walk.truncated, unreadable };
+  return {
+    roots,
+    found,
+    artifacts,
+    nvmrcFiles,
+    linkTargets,
+    truncated: walk.truncated,
+    unreadable,
+    blocked: search.skipped || walked.skipped,
+  };
 }
 
 /** One walk per scan, shared by every rule that looks at projects. */

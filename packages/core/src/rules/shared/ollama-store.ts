@@ -2,8 +2,9 @@
 // ("manifests"). The `ollama` command is never asked: it opens the Ollama app when it is closed.
 // Anything not understood gives an unknown size or no command, never a guess
 // (specs/20261228-145953-cleanup-commands/research.md, 4 and 5). Evidence: section 26.
-import { lstat, readdir, readFile, readlink } from 'node:fs/promises';
 import path from 'node:path';
+
+import { lstat, readdir, readFile, readlink } from '../../reads.ts';
 
 /** Both index folders; in the second, an entry is a link to an index file in `blobs`. */
 const INDEX_FOLDERS = ['manifests', 'manifests-v2'];

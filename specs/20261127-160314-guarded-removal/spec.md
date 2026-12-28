@@ -272,7 +272,9 @@ restore.
 **Checks at removal time**
 
 - **FR-007**: For each item the system MUST run the rule again with fresh facts and skip the item
-  unless the rule still proposes the same place with nothing to wait for.
+  unless the rule still proposes the same place with nothing to wait for. The rules, and the fresh look
+  at an app, MUST run in a scan process: when macOS does not answer for a folder they need, the item
+  is skipped (the app is kept) and the app stays usable ([Home](../20261228-144920-home-disk-map/spec.md) FR-005).
 - **FR-008**: The item MUST pass the scanner's place checks again: exists, not a link, inside the
   rule's roots and the home folder, same disk as its root, owned by the user, not protected.
 - **FR-009**: The item MUST be the same object as scanned, with the same size, file count and no

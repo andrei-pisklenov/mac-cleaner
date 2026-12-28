@@ -1,10 +1,10 @@
 // Old crash reports and logs in ~/Library/Logs. No source gives an age limit: the 30 days are a
 // product choice, so both rules are Needs review. Evidence: rules-evidence.md section 15.
-import { lstat, readdir } from 'node:fs/promises';
 import path from 'node:path';
 
 import { deniedReason } from '../../deny.ts';
 import { formatNumber } from '../../format.ts';
+import { lstat, readdir } from '../../reads.ts';
 import { daysSince, measureFor } from '../helpers.ts';
 import { EVIDENCE } from '../sources.ts';
 import type { Candidate, Rule, RuleOutcome, ScanContext, Source } from '../types.ts';

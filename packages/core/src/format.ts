@@ -17,6 +17,11 @@ export function setDisplayLocale(locale: string | undefined): void {
   dateFormats.clear();
 }
 
+/** The locale numbers and dates are written in now, as a tag: another process writes the same with it. */
+export function currentLocale(): string {
+  return displayLocale ?? new Intl.NumberFormat().resolvedOptions().locale;
+}
+
 /**
  * "1,234" (en-US), "1.234" (en-DE). With `digits`, exactly that many decimals ("1.5", "1,5"); with
  * `maxDigits`, at most that many ("12.3", "12").

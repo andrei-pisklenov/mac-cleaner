@@ -1,7 +1,7 @@
-import { lstat, readdir } from 'node:fs/promises';
 import path from 'node:path';
 
 import { formatNumber } from '../../format.ts';
+import { lstat, readdir } from '../../reads.ts';
 import { daysSince } from '../helpers.ts';
 import { EVIDENCE } from '../sources.ts';
 import type { Candidate, Rule } from '../types.ts';

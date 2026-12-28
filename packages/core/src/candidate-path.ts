@@ -1,9 +1,9 @@
 // The safety policy for every path a rule proposes: the scanner applies it to each candidate, and
 // the removal guard applies it again right before anything moves. Rules only propose; this decides.
-import { lstat } from 'node:fs/promises';
 
 import { contentsDenied, deniedReason } from './deny.ts';
 import { isStrictlyInside } from './paths.ts';
+import { lstat } from './reads.ts';
 import { realPath, realPathOrNull } from './realpath.ts';
 import type { ListName, Rule, ScanContext } from './rules/types.ts';
 

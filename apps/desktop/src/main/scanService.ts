@@ -1,5 +1,5 @@
-import { applyExclusions, RULES, RULES_VERSION, scan, scanApps, scrubHome } from '@mac-cleaner/core';
-import type { AppEntry, Exclusion, Finding, Rule, ScanContext, ScanProblem, ScanReport, SpawnMeasureWorker, SystemProbe } from '@mac-cleaner/core';
+import { applyExclusions, localScanRunner, RULES, RULES_VERSION, scrubHome, SKIPPED_FOLDER_ID, tildify } from '@mac-cleaner/core';
+import type { AppEntry, Exclusion, Finding, JobContext, Rule, ScanProblem, ScanReport, ScanRunner } from '@mac-cleaner/core';
 
 import type {
   AppView,
@@ -15,7 +15,6 @@ import type {
   ScanResult,
 } from '../shared/api.ts';
 import { groupNoun } from './nouns.ts';
-import { newSystemProbe } from './systemProbe.ts';
 
 export interface ScanServiceOptions {
   home: string;
@@ -34,8 +33,8 @@ export interface ScanServiceOptions {
   /** The folder that stands for `/` in System rules; defaults to `/`. A fixture in the smoke test. */
   systemRoot?: string;
   checkFullDiskAccess: () => Promise<FullDiskAccess>;
-  /** Starts a measuring process (a utility process in the app); without it, folders are measured in this process. */
-  spawnMeasureWorker?: SpawnMeasureWorker;
+  /** Scans in a process of its own (scanProcess.ts in the app); without it, in this process. */
+  runner?: ScanRunner;
   /** "Inactive projects after N days" from Settings, read at the start of each scan. */
   staleProjectDays?: () => number;
   /** The same for projects in a linked git worktree. */
@@ -165,7 +164,9 @@ function toAppView(entry: AppEntry): AppView {
 function toProblemViews(problems: readonly ScanProblem[], rules: readonly Rule[], home: string): ProblemView[] {
   return problems.map((problem) => ({
     ruleId: problem.ruleId,
-    ruleTitle: rules.find((rule) => rule.id === problem.ruleId)?.title ?? problem.ruleId,
+    ruleTitle: problem.ruleId === SKIPPED_FOLDER_ID
+      ? 'Skipped folder'
+      : rules.find((rule) => rule.id === problem.ruleId)?.title ?? problem.ruleId,
     message: scrubHome(problem.message, home),
   }));
 }
@@ -177,12 +178,9 @@ function toProblemViews(problems: readonly ScanProblem[], rules: readonly Rule[]
 export class ScanService {
   private readonly options: ScanServiceOptions;
 
-  private probe(): SystemProbe {
-    const { home, ownPid, isolated, homeTools } = this.options;
-    return newSystemProbe(home, { isolated, homeTools }, ownPid);
-  }
-
   private readonly rulesList: readonly Rule[];
+  /** Also runs the re-check before a removal and the Large folders walks. */
+  readonly runner: ScanRunner;
   private running: AbortController | null = null;
   /** The latest scan as the rules found it, before the exclusions. Never leaves this class. */
   private raw: ScanReport | null = null;
@@ -192,6 +190,12 @@ export class ScanService {
   constructor(options: ScanServiceOptions) {
     this.options = options;
     this.rulesList = options.rules ?? RULES;
+    this.runner = options.runner ?? localScanRunner({
+      rules: this.rulesList,
+      ownPid: options.ownPid,
+      isolated: options.isolated === true,
+      homeTools: options.homeTools === true,
+    });
   }
 
   /**
@@ -288,14 +292,11 @@ export class ScanService {
     }
     const controller = new AbortController();
     this.running = controller;
-    const ctx: ScanContext = {
+    const context: JobContext = {
       home: this.options.home,
       env: this.options.env,
       uid: this.options.uid,
-      // A new probe per scan, so running apps are looked up fresh each time.
-      system: this.probe(),
       now: new Date(),
-      signal: controller.signal,
       ...(this.options.staleProjectDays ? { staleProjectDays: this.options.staleProjectDays() } : {}),
       ...(this.options.staleWorktreeDays ? { staleWorktreeDays: this.options.staleWorktreeDays() } : {}),
       ...(this.options.systemRoot === undefined ? {} : { systemRoot: this.options.systemRoot }),
@@ -303,27 +304,37 @@ export class ScanService {
       ...(this.options.appFolders === undefined ? {} : { appFolders: this.options.appFolders }),
     };
     const started = Date.now();
+    let latest: ScanProgress = { phase: 'rules', done: 0, total: this.rulesList.length, current: null, waitingFor: null };
+    const tell = (change: Partial<ScanProgress>): void => {
+      latest = { ...latest, ...change };
+      onProgress(latest);
+    };
     try {
-      const [report, fullDiskAccess] = await Promise.all([
-        scan(this.rulesList, ctx, {
-          onProgress: ({ done, total, rule }) => {
-            onProgress({ phase: 'rules', done, total, current: rule?.title ?? null });
+      const [{ report, apps }, fullDiskAccess] = await Promise.all([
+        this.runner.scan(
+          this.rulesList.map((rule) => rule.id),
+          context,
+          this.options.caskroomRoots === undefined ? {} : { caskroomRoots: this.options.caskroomRoots },
+          {
+            signal: controller.signal,
+            onProgress: (progress) => {
+              if (progress.phase === 'rules') {
+                const { done, total, ruleId } = progress;
+                const current = this.rulesList.find((rule) => rule.id === ruleId)?.title ?? null;
+                tell({ phase: 'rules', done, total, current });
+              } else if (progress.phase === 'apps') {
+                tell({ phase: 'apps', done: progress.done, total: progress.total, current: progress.app });
+              }
+            },
+            onWaiting: (folder) => {
+              tell({ waitingFor: folder === null ? null : tildify(folder, this.options.home) });
+            },
           },
-          ...(this.options.spawnMeasureWorker === undefined
-            ? {}
-            : { spawnMeasureWorker: this.options.spawnMeasureWorker }),
-        }),
+        ),
         this.options.checkFullDiskAccess(),
       ]);
-      const apps = await scanApps(ctx, {
-        ...(this.options.appFolders === undefined ? {} : { appFolders: this.options.appFolders }),
-        ...(this.options.caskroomRoots === undefined ? {} : { caskroomRoots: this.options.caskroomRoots }),
-        onProgress: (done, total, appName) => {
-          onProgress({ phase: 'apps', done, total, current: appName });
-        },
-      });
       this.raw = report;
-      this.latestApps = apps;
+      this.latestApps = apps ?? [];
       this.latestMeta = { durationMs: Date.now() - started, fullDiskAccess };
       const view = this.reportView();
       return view === null ? { status: 'failed', message: 'The scan left no report' } : { status: 'done', report: view };

@@ -1,12 +1,12 @@
 // Leftovers of uninstalled apps: folders in ~/Library named after a bundle ID that no installed
 // app, helper or extension has. Evidence and the false positives found on real Macs are in
 // docs/rules-evidence.md, section 24. Everything here only reads.
-import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 
 import { DOCKER_DESKTOP_HOLDS, DOCKER_DESKTOP_ID } from '../../docker-desktop.ts';
 import { formatNumber } from '../../format.ts';
 import { formatBytes } from '../../measure/size.ts';
+import { readdir } from '../../reads.ts';
 import { daysSince, isRealFolder, measureFor, perScan } from '../helpers.ts';
 import { looksLikeAppBundleId, relatedInstalledApp, vendorOf } from '../shared/bundle-ids.ts';
 import { APPLE_LIBRARY_CACHES, EVIDENCE } from '../sources.ts';

@@ -1,7 +1,7 @@
-import { lstat, readdir } from 'node:fs/promises';
 import path from 'node:path';
 
 import { ownerAllowed } from '../../candidate-path.ts';
+import { lstat, readdir } from '../../reads.ts';
 import { shownPath, systemPath } from '../helpers.ts';
 import { APPLE_LIBRARY_CACHES, EVIDENCE } from '../sources.ts';
 import type { Candidate, Rule } from '../types.ts';

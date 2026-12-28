@@ -10,8 +10,8 @@ import { isInUse } from '../paths.ts';
 import type { Rule, ScanContext } from '../rules/types.ts';
 import type { Finding, ScanReport } from '../scanner.ts';
 import { recheckCommand, runCommand } from './commands.ts';
-import { findOncePerRule } from './find-again.ts';
-import type { FindAgain } from './find-again.ts';
+import { findElsewhere, findOncePerRule } from './find-again.ts';
+import type { AskAgain, FindAgain } from './find-again.ts';
 import type { AcceptedCommand } from './commands.ts';
 import { DEFAULT_RETENTION_DAYS, realIo } from './journal.ts';
 import type { JournalIo, RemovalMode } from './journal.ts';
@@ -61,6 +61,11 @@ export interface RemovalEnvironment {
    * refused: the core package does not know how to talk to Finder.
    */
   trash?: (path: string) => Promise<void>;
+  /**
+   * Runs the rules again in a scan process, with a context as fresh as `ctx` (the app and the command
+   * line). Without it, they run here.
+   */
+  findAgain?: AskAgain;
   /** Called before each item of each phase; titles only, never paths. */
   onProgress?: (progress: RemovalProgress) => void;
 }
@@ -149,7 +154,7 @@ async function recheck(
   ctx: ScanContext,
   findAgain: FindAgain,
 ): Promise<Accepted | string> {
-  const { outcome, candidate } = await findAgain(finding, rule);
+  const { outcome, candidate, roots: foundRoots } = await findAgain(finding, rule);
   if (outcome.status === 'not-checked') {
     // The rule cannot look now (no permission, a tool missing): scanning again would not help.
     return `${outcome.reason}; nothing to remove now`;
@@ -161,7 +166,7 @@ async function recheck(
   if (waits !== undefined) {
     return waits;
   }
-  const roots = await resolveRoots(rule, ctx);
+  const roots = foundRoots ?? await resolveRoots(rule, ctx);
   const check = await checkCandidatePath(candidate.path, roots, ctx, rule.list);
   if (!check.ok) {
     return `Refused: it ${check.reason}`;
@@ -236,10 +241,13 @@ async function removeChecked(env: RemovalEnvironment, request: RemovalRequest): 
   const items: ItemOutcome[] = [];
   const accepted: Accepted[] = [];
   const commands: AcceptedCommand[] = [];
-  const findAgain = findOncePerRule(env.ctx);
 
   // Step 1: the request itself, then the slow re-checks (rule, path, walk).
   const ids = [...new Set(request.findingIds)];
+  const ruleIds = new Set(ids.map((id) => env.report.findings.find((f) => f.id === id)?.ruleId));
+  const findAgain = env.findAgain === undefined
+    ? findOncePerRule(env.ctx)
+    : findElsewhere(env.findAgain, env.rules.map((r) => r.id).filter((id) => ruleIds.has(id)));
   for (const [index, id] of ids.entries()) {
     const finding = env.report.findings.find((f) => f.id === id);
     env.onProgress?.({ phase: 'checking', done: index, total: ids.length, title: finding?.title ?? id });

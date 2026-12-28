@@ -1,7 +1,7 @@
-import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 
 import { expandHome, tildify } from '../../paths.ts';
+import { readdir } from '../../reads.ts';
 import type { ProcessInfo } from '../../system/probe.ts';
 import { blockWhileRunning, hasAnyMarker, isRealFolder, perScan, resolveToolLocation } from '../helpers.ts';
 import type { Candidate, Rule, RuleOutcome, ScanContext } from '../types.ts';

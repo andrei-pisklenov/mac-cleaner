@@ -2,11 +2,11 @@
 // .venv, Cargo's and Maven's target, Gradle's build, and dist/build next to package.json or a
 // Python manifest. Same walk, thresholds, waits and one row per project as node_modules
 // (stale-node-modules.ts); see rules-evidence.md section 30.
-import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 
 import { isStrictlyInside } from '../../paths.ts';
 import { formatNumber } from '../../format.ts';
+import { noticingSkipped, readdir, rememberReads } from '../../reads.ts';
 import { daysBefore, daysSince, perScan, shallowNewestChange } from '../helpers.ts';
 import { mtimeOf, newestGitChange, newestOwnChange } from '../shared/projects/activity.ts';
 import { gitFact, inactivityFact, projectUse, syncedFolderWarnings, unreadableFoldersWarnings } from '../shared/projects/candidate.ts';
@@ -162,7 +162,7 @@ async function projectRootOf(found: FoundArtifact, kind: Kind, stop: string): Pr
 }
 
 /** The own-files activity per project root and cutoff, shared by both rules in one scan. */
-const ownActivity = perScan(() => Promise.resolve(new Map<string, Promise<Activity>>()));
+const ownActivity = perScan(() => Promise.resolve(new Map<string, () => Promise<Activity>>()));
 
 async function ownChange(ctx: ScanContext, root: string, cutoffMs: number): Promise<Activity> {
   const cache = await ownActivity(ctx);
@@ -170,10 +170,10 @@ async function ownChange(ctx: ScanContext, root: string, cutoffMs: number): Prom
   let value = cache.get(key);
   if (value === undefined) {
     // Tool output with its own markers is left out of the walk; newestShallow reads it below.
-    value = newestOwnChange(root, cutoffMs, ctx.signal, isToolOutput);
+    value = rememberReads(newestOwnChange(root, cutoffMs, ctx.signal, isToolOutput));
     cache.set(key, value);
   }
-  return value;
+  return value();
 }
 
 interface Skipped {
@@ -226,23 +226,22 @@ const outcomes = perScan(async (ctx: ScanContext): Promise<Record<Kind['rule'], 
     build: { notIgnored: 0, active: 0, unsure: 0 },
   };
 
-  for (const found of artifacts) {
-    ctx.signal?.throwIfAborted();
+  const consider = async (found: FoundArtifact): Promise<void> => {
     const kind = kindOf(found);
     const root = roots.find((r) => isStrictlyInside(found.path, r));
     if (kind === null || root === undefined
       || linkTargets.some((t) => t === found.path || isStrictlyInside(t, found.path))
       || artifacts.some((other) => isStrictlyInside(found.path, other.path))) {
-      continue; // Unknown kind, outside the roots, a link points into it, or inside other build output.
+      return; // Unknown kind, outside the roots, a link points into it, or inside other build output.
     }
     const git = await gitInfoOf(found.project, root);
     const why = await refusal(found, kind, git);
     if (why === 'skip') {
-      continue;
+      return;
     }
     if (why !== null) {
       skipped[kind.rule][why] += 1;
-      continue;
+      return;
     }
     const projectRoot = await projectRootOf(found, kind, git?.root ?? root);
     const days = git?.worktree === true ? worktreeDays : projectDays;
@@ -256,7 +255,7 @@ const outcomes = perScan(async (ctx: ScanContext): Promise<Record<Kind['rule'], 
     const [newestMs, newestWhat] = signals.reduce((a, b) => (b[0] > a[0] ? b : a));
     if (own.incomplete || newestMs > cutoffMs) {
       skipped[kind.rule].active += 1;
-      continue;
+      return;
     }
     const ageDays = daysSince(ctx, newestMs);
     const name = path.basename(found.path);
@@ -288,6 +287,16 @@ const outcomes = perScan(async (ctx: ScanContext): Promise<Record<Kind['rule'], 
       warnings,
       group: { key: path.relative(ctx.home, projectRoot), title: `${label} of ${path.basename(projectRoot)}`, path: projectRoot },
     });
+  };
+
+  for (const found of artifacts) {
+    ctx.signal?.throwIfAborted();
+    // A project that holds or needs a folder macOS did not answer for is left out; the others stay.
+    const offered = { venv: candidates.venv.length, build: candidates.build.length };
+    if ((await noticingSkipped(() => consider(found))).skipped) {
+      candidates.venv.length = offered.venv;
+      candidates.build.length = offered.build;
+    }
   }
 
   const none = (rule: Kind['rule'], what: string): RuleOutcome => {

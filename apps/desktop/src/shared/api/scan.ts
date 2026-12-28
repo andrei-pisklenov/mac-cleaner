@@ -175,6 +175,8 @@ export interface ScanProgress {
   total: number;
   /** Title of the rule running now, or null when finished. */
   current: string | null;
+  /** The folder macOS has not answered for during the last seconds, with ~, or null. */
+  waitingFor: string | null;
 }
 
 export type ScanResult =

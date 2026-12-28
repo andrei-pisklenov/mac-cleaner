@@ -11,13 +11,17 @@
 // Electron's utilityProcess, because its binary refuses to run as plain Node (the runAsNode fuse).
 import { availableParallelism } from 'node:os';
 
+import { READ_LIMITS, readSession, ScanTimeoutError, TIMEOUT_CODE } from '../reads.ts';
 import { measure } from './measure.ts';
 import type { Measurement } from './measure.ts';
 import { parseReply } from './protocol.ts';
 import type { MeasureWorker, SpawnMeasureWorker } from './protocol.ts';
 
 export interface MeasurePool {
-  /** Like measure(root, { signal }), in a worker process when one is free. */
+  /**
+   * Like measure(root, { signal, beside: true }), in a worker process when one is free. Rejects
+   * with a ScanTimeoutError for a folder macOS does not answer for (reads.ts).
+   */
   measure: (root: string, signal?: AbortSignal) => Promise<Measurement>;
   /**
    * Ends every worker process. Measurements still waiting, also those that fell back to this
@@ -41,6 +45,8 @@ interface Job {
   resolve: (result: Measurement) => void;
   reject: (error: unknown) => void;
   settled: boolean;
+  /** How long its process may wait for one folder. */
+  limitMs: number;
   onAbort?: () => void;
 }
 
@@ -110,7 +116,7 @@ export function createMeasurePool(spawn: SpawnMeasureWorker, size = defaultMeasu
       localJob = null;
       runLocal();
     };
-    measure(job.root, job.signal ? { signal: job.signal } : {}).then(
+    measure(job.root, { beside: true, ...(job.signal ? { signal: job.signal } : {}) }).then(
       (result) => {
         done({ result });
       },
@@ -129,6 +135,7 @@ export function createMeasurePool(spawn: SpawnMeasureWorker, size = defaultMeasu
       return;
     }
     slot.gone = true;
+    readSession()?.waitingElsewhere(slot, null);
     slots.splice(slots.indexOf(slot), 1);
     broken = true;
     slot.worker.kill();
@@ -161,7 +168,24 @@ export function createMeasurePool(spawn: SpawnMeasureWorker, size = defaultMeasu
         fail(slot);
         return;
       }
+      if ('waiting' in reply) {
+        readSession()?.waitingElsewhere(slot, reply.waiting);
+        return;
+      }
+      readSession()?.waitingElsewhere(slot, null);
       slot.job = null;
+      if (!reply.ok && reply.code === TIMEOUT_CODE) {
+        // One of its threads is held for good: end it, and never wait for that folder again. Not
+        // measured again here: it would hold up this process too.
+        const blocked = reply.path ?? job.root;
+        slot.gone = true;
+        slots.splice(slots.indexOf(slot), 1);
+        slot.worker.kill();
+        readSession()?.skip(blocked, job.limitMs);
+        settle(job, { error: new ScanTimeoutError(blocked) });
+        pump();
+        return;
+      }
       // A worker that could read less than this process (a privacy permission that does not reach
       // it) must not change the result: what it found partly unreadable or refused is measured
       // again here, as the removal guard will measure it.
@@ -182,8 +206,9 @@ export function createMeasurePool(spawn: SpawnMeasureWorker, size = defaultMeasu
 
   const run = (slot: Slot, job: Job): void => {
     slot.job = job;
+    job.limitMs = readSession()?.limitMs ?? READ_LIMITS.limitMs;
     try {
-      slot.worker.send({ id: job.id, root: job.root });
+      slot.worker.send({ id: job.id, root: job.root, limitMs: job.limitMs });
     } catch {
       fail(slot);
     }
@@ -196,6 +221,13 @@ export function createMeasurePool(spawn: SpawnMeasureWorker, size = defaultMeasu
       if (next?.signal?.aborted === true) {
         queue.shift();
         settle(next, { error: next.signal.reason });
+        continue;
+      }
+      // Skipped while it waited here: it is, holds or lies in a folder macOS does not answer for.
+      const blocked = next === undefined ? null : readSession()?.overlap(next.root) ?? null;
+      if (next !== undefined && blocked !== null) {
+        queue.shift();
+        settle(next, { error: new ScanTimeoutError(blocked) });
         continue;
       }
       const slot = slots.find((s) => s.job === null && !s.gone) ?? (slots.length < size ? start() : null);
@@ -219,7 +251,7 @@ export function createMeasurePool(spawn: SpawnMeasureWorker, size = defaultMeasu
         reject(signal.reason as Error);
         return;
       }
-      const job: Job = { id: nextId, root, signal, resolve, reject, settled: false };
+      const job: Job = { id: nextId, root, signal, resolve, reject, settled: false, limitMs: READ_LIMITS.limitMs };
       nextId += 1;
       if (closed) {
         reject(new Error('The measuring processes were closed'));

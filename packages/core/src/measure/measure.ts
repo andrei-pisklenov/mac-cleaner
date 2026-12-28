@@ -1,7 +1,6 @@
-import { lstat, readdir } from 'node:fs';
-import { lstat as lstatAsync } from 'node:fs/promises';
 import type { Stats } from 'node:fs';
 
+import { lstatFast, readdirFast, readSession, ScanTimeoutError } from '../reads.ts';
 import { allocatedBytes } from './size.ts';
 
 export interface Measurement {
@@ -32,6 +31,24 @@ interface MeasureOptions {
   /** Most file system calls waiting at the same time (they run on libuv's thread pool). */
   concurrency?: number;
   signal?: AbortSignal;
+  /**
+   * Runs beside the rules of a scan (the scanner's own measuring): a folder macOS does not answer
+   * for then concerns only this measurement, not the rule that happens to run at the same time.
+   */
+  beside?: boolean;
+}
+
+/** lstat of the folder to measure, before its walk starts. */
+export function rootStatsOf(root: string): Promise<Stats> {
+  return new Promise((resolve, reject) => {
+    lstatFast(root, (error, stats) => {
+      if (error === null) {
+        resolve(stats);
+      } else {
+        reject(error);
+      }
+    });
+  });
 }
 
 /**
@@ -46,13 +63,25 @@ export function birthTimeMs(stats: Stats): number {
  * Measures a folder (or a single file) without following symbolic links and without leaving
  * the disk it starts on. Only reads metadata (lstat, readdir); never opens a file.
  *
- * Throws when the root itself cannot be read or is a symbolic link.
+ * Throws when the root itself cannot be read or is a symbolic link, and a ScanTimeoutError when macOS
+ * does not answer for something inside (reads.ts): such a folder is not offered, so no size is needed.
  *
  * Written with callbacks and one work list instead of an async function per entry: measuring
  * node_modules folders with millions of files was bound by the JavaScript thread, not the disk
  * (about 19 µs per file with promises, 10 µs like this, measured on APFS).
  */
 export async function measure(root: string, options: MeasureOptions = {}): Promise<Measurement> {
+  try {
+    return await walk(root, options);
+  } catch (error: unknown) {
+    if (error instanceof ScanTimeoutError && options.beside !== true) {
+      readSession()?.addHits(1);
+    }
+    throw error;
+  }
+}
+
+async function walk(root: string, options: MeasureOptions): Promise<Measurement> {
   const concurrency = options.concurrency ?? 32;
   if (!Number.isInteger(concurrency) || concurrency < 1) {
     throw new RangeError(`Invalid concurrency: ${String(concurrency)}`);
@@ -76,7 +105,7 @@ export async function measure(root: string, options: MeasureOptions = {}): Promi
   // APFS inode numbers fit easily in a double, so the plain number is exact here.
   const seenLinked = new Map<string, { links: number; seen: number; bytes: number }>();
 
-  const rootStats = await lstatAsync(root);
+  const rootStats = await rootStatsOf(root);
   if (rootStats.isSymbolicLink()) {
     throw new Error('Refusing to measure a symbolic link');
   }
@@ -139,7 +168,7 @@ export async function measure(root: string, options: MeasureOptions = {}): Promi
         const job = work.pop();
         active += 1;
         if (typeof job === 'string') {
-          readdir(job, (error, names) => {
+          readdirFast(job, (error, names) => {
             active -= 1;
             if (error === null) {
               // Plain concatenation: path.join normalises every name, which shows up at millions of files.
@@ -147,6 +176,8 @@ export async function measure(root: string, options: MeasureOptions = {}): Promi
               for (const name of names) {
                 work.push([prefix + name]);
               }
+            } else if (error instanceof ScanTimeoutError) {
+              fail(error);
             } else {
               result.unreadable += 1;
             }
@@ -154,10 +185,12 @@ export async function measure(root: string, options: MeasureOptions = {}): Promi
           });
         } else if (job !== undefined) {
           const [entryPath] = job;
-          lstat(entryPath, (error, stats) => {
+          lstatFast(entryPath, (error, stats) => {
             active -= 1;
             if (error === null) {
               account(entryPath, stats);
+            } else if (error instanceof ScanTimeoutError) {
+              fail(error);
             } else {
               result.unreadable += 1;
             }

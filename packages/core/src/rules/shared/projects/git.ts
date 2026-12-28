@@ -1,9 +1,9 @@
 // What git knows about a project folder, read from the files in .git (the index, .gitignore files);
 // git itself never runs.
-import { lstat, readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { isStrictlyInside } from '../../../paths.ts';
+import { lstat, readdir, readFile } from '../../../reads.ts';
 
 export interface GitInfo {
   /** The working tree's top folder (holding .git). */

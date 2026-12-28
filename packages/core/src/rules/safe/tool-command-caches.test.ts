@@ -187,7 +187,7 @@ describe('pnpm store', () => {
 
   it('looks for pnpm in fixed places and in nvm\'s Node versions, newest first', async () => {
     const h = await home({ '.nvm/versions/node/v22.9.0/bin/pnpm': 'x', '.nvm/versions/node/v22.23.2/bin/pnpm': 'x', '.nvm/versions/node/v18.20.0/bin/pnpm': 'x' });
-    const candidates = pnpmCandidates(h).map((c) => c.replace(h, '~'));
+    const candidates = (await pnpmCandidates(h)).map((c) => c.replace(h, '~'));
     expect(candidates).toEqual([
       '~/Library/pnpm/pnpm',
       '/opt/homebrew/bin/pnpm',

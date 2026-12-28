@@ -39,6 +39,7 @@ const macOnly = [
   'packages/core/src/rules/review/stale-node-modules.test.ts',
   'packages/core/src/rules/review/tool-cache-parts.test.ts',
   'packages/core/src/rules/shared/projects/walk.test.ts',
+  'packages/core/src/scan-process/scan-process.test.ts',
   'packages/core/src/scanner.test.ts',
   'packages/core/src/stats/history.test.ts',
   'packages/core/src/stats/stats.test.ts',

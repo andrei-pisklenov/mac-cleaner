@@ -1,6 +1,7 @@
 import { checkCandidatePath, resolveRoots } from './candidate-path.ts';
 import { leaveOverlapsToGlobalRules } from './custom-overlaps.ts';
 import type { GlobalFolder } from './custom-overlaps.ts';
+import { plural } from './format.ts';
 import { measure } from './measure/measure.ts';
 import type { Measurement } from './measure/measure.ts';
 import { createMeasurePool } from './measure/pool.ts';
@@ -9,6 +10,7 @@ import type { SpawnMeasureWorker } from './measure/protocol.ts';
 import { formatBytes } from './measure/size.ts';
 import { scrubHome, tildify } from './paths.ts';
 import { privacyProtectedPlace } from './privacy-places.ts';
+import { noticingSkipped, readSession, ScanTimeoutError } from './reads.ts';
 import type { Candidate, CleanupOption, ListName, Rule, RuleAction, ScanContext, Source } from './rules/types.ts';
 
 export interface Finding {
@@ -165,6 +167,41 @@ type Entry =
   | { to: 'findings'; value: Finding }
   | { to: 'errors' | 'notChecked'; value: ScanProblem };
 
+/** The rule ID of a "not checked" line that names a skipped folder instead of a rule. */
+export const SKIPPED_FOLDER_ID = 'skipped-folder';
+
+/** Why a rule that met a skipped folder offers nothing. */
+const BLOCKED_REASON = 'macOS did not answer for a folder it needs, so nothing is offered from it';
+
+/**
+ * Names every folder the scan gave up on, and drops findings that are, hold or lie in one (their size
+ * was measured before macOS stopped answering). Called once everything was read.
+ */
+export function reportSkippedFolders(report: ScanReport, ctx: ScanContext): void {
+  const session = readSession();
+  if (session === null || session.skipped.length === 0) {
+    return;
+  }
+  report.findings = report.findings.filter((finding) => {
+    if (finding.path === undefined || session.overlap(finding.path) === null) {
+      return true;
+    }
+    report.notChecked.push({ ruleId: finding.ruleId, message: blockedMessage(finding.path, ctx) });
+    return false;
+  });
+  for (const { path, waitedMs } of session.skipped) {
+    const seconds = Math.max(1, Math.round(waitedMs / 1000));
+    report.notChecked.push({
+      ruleId: SKIPPED_FOLDER_ID,
+      message: `${tildify(path, ctx.home)}: macOS did not answer within ${plural(seconds, 'second', 'seconds')}`,
+    });
+  }
+}
+
+function blockedMessage(path: string, ctx: ScanContext): string {
+  return `${tildify(path, ctx.home)} is not offered: macOS did not answer for it or for a folder inside or around it`;
+}
+
 type Measurer = (root: string, signal?: AbortSignal) => Promise<Measurement>;
 
 async function measuredEntry(
@@ -203,6 +240,9 @@ async function measuredEntry(
     if (ctx.signal?.aborted === true) {
       throw error;
     }
+    if (error instanceof ScanTimeoutError) {
+      return { to: 'notChecked', value: { ruleId: rule.id, message: blockedMessage(check.real, ctx) } };
+    }
     return {
       to: 'notChecked',
       value: {
@@ -227,7 +267,16 @@ async function findingsForRule(
   pool: MeasurePool | null,
   globalFolders: GlobalFolder[],
 ): Promise<void> {
+  const session = readSession();
+  const hitsBefore = session?.hits ?? 0;
+  // Rules often read a failed look as "not there", which can make an item look unused, or a place
+  // look empty. So a rule that met a folder macOS did not answer for offers nothing, and says so.
+  const metSkipped = (): boolean => session !== null && session.hits > hitsBefore;
   const outcome = await rule.find(ctx);
+  if (metSkipped()) {
+    report.notChecked.push({ ruleId: rule.id, message: BLOCKED_REASON });
+    return;
+  }
   if (outcome.status === 'none') {
     report.nothingFound.push({ ruleId: rule.id, message: outcome.reason });
     return;
@@ -237,7 +286,11 @@ async function findingsForRule(
     return;
   }
   const roots = await resolveRoots(rule, ctx);
-  const inProcess: Measurer = (root, signal) => measure(root, signal ? { signal } : {});
+  if (metSkipped()) {
+    report.notChecked.push({ ruleId: rule.id, message: BLOCKED_REASON });
+    return;
+  }
+  const inProcess: Measurer = (root, signal) => measure(root, { beside: true, ...(signal ? { signal } : {}) });
   const entries: Promise<Entry>[] = [];
   for (const proposed of outcome.candidates) {
     ctx.signal?.throwIfAborted();
@@ -327,7 +380,14 @@ export async function scan(rules: readonly Rule[], ctx: ScanContext, hooks: Scan
     pool?.close();
   }
   hooks.onProgress?.({ done: rules.length, total: rules.length, rule: null });
-  await leaveOverlapsToGlobalRules(report, rules, ctx, globalFolders);
+  const overlaps = await noticingSkipped(() => leaveOverlapsToGlobalRules(report, rules, ctx, globalFolders));
+  if (overlaps.skipped) {
+    // What the global rules speak for is not known completely: no custom item is offered.
+    for (const ruleId of new Set(report.findings.filter((f) => f.origin === 'custom').map((f) => f.ruleId))) {
+      report.notChecked.push({ ruleId, message: BLOCKED_REASON });
+    }
+    report.findings = report.findings.filter((f) => f.origin !== 'custom');
+  }
   report.findings.sort((a, b) => b.bytes - a.bytes);
   report.finishedAt = new Date().toISOString();
   return report;
@@ -351,7 +411,9 @@ async function runRules(
         throw error;
       }
       const code = (error as NodeJS.ErrnoException | null)?.code;
-      if (code === 'EACCES' || code === 'EPERM') {
+      if (error instanceof ScanTimeoutError) {
+        report.notChecked.push({ ruleId: rule.id, message: BLOCKED_REASON });
+      } else if (code === 'EACCES' || code === 'EPERM') {
         // A folder the rule needed is protected: not a bug, and nothing is offered from it.
         report.notChecked.push({
           ruleId: rule.id,

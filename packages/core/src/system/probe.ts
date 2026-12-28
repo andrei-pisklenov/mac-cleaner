@@ -1,9 +1,10 @@
-import { access, constants } from 'node:fs/promises';
+import { constants } from 'node:fs/promises';
 import path from 'node:path';
 
 import { isBundleId } from '../apps/bundle-id.ts';
 import { listInstalledBundleIds } from '../apps/installed.ts';
 import { createLimiter } from '../limit.ts';
+import { access, rememberReads } from '../reads.ts';
 import { appBundleOf, ownProcessTree, parseLsofNames, parsePidColumn, parseSnapshotDates } from './parse.ts';
 import { runProgram as run } from './run-program.ts';
 import type { ToolResult } from './run-program.ts';
@@ -199,13 +200,13 @@ export function createMacSystemProbe(home: string, options: MacSystemProbeOption
     return cached;
   };
 
-  let installedCache: Promise<ReadonlySet<string> | null> | undefined;
+  let installedCache: (() => Promise<ReadonlySet<string> | null>) | undefined;
   const installedBundleIds = (): Promise<ReadonlySet<string> | null> => {
-    installedCache ??= listInstalledBundleIds({
+    installedCache ??= rememberReads(listInstalledBundleIds({
       home,
       run: (file, args, timeoutMs, maxBuffer) => run(file, args, { env, timeoutMs, maxBuffer }),
-    }).catch(() => null);
-    return installedCache;
+    }).catch(() => null));
+    return installedCache();
   };
 
   const openFiles = async (): Promise<string[] | null> => {

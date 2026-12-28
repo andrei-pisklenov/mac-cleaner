@@ -206,8 +206,11 @@ export class RemovalService {
     if (reviewCount > 0 && reviewCount < ids.length) {
       return this.refusedRemoval(MIXED_REQUEST);
     }
+    const ctx = this.freshContext();
     const env = {
-      ctx: this.freshContext(),
+      ctx,
+      // The rules run again in a scan process, which a folder macOS does not answer for cannot hold up for good.
+      findAgain: (ruleIds: readonly string[]) => this.options.scanner.runner.findAgain(ruleIds, ctx),
       rules: this.options.scanner.rules,
       report,
       retentionDays: this.options.settings.value.retentionDays,
@@ -247,8 +250,11 @@ export class RemovalService {
 
   private async removeAppChecked(request: AppRemovalRequest): Promise<AppRemovalResultView> {
     try {
+      const ctx = this.freshContext();
+      const { caskroomRoots, scanner } = this.options;
       const result = await removeApp({
-        ctx: this.freshContext(),
+        ctx,
+        lookAgain: (appPath) => scanner.runner.appAgain(appPath, ctx, caskroomRoots),
         apps: this.options.scanner.apps,
         trash: this.options.trash,
         retentionDays: this.options.settings.value.retentionDays,

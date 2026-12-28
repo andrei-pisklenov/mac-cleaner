@@ -28,7 +28,12 @@ export function spawnUtilityMeasureWorker(): MeasureWorker {
   });
   // Requests sent before the process has started wait here.
   let pending: MeasureRequest[] | null = [];
+  let killed = false;
   child.once('spawn', () => {
+    if (killed) {
+      child.kill();
+      return;
+    }
     for (const request of pending ?? []) {
       child.postMessage(request);
     }
@@ -52,6 +57,8 @@ export function spawnUtilityMeasureWorker(): MeasureWorker {
       child.once('exit', listener);
     },
     kill: () => {
+      // Electron ignores a kill before the process has started: the spawn handler above does it then.
+      killed = true;
       child.kill();
     },
   };

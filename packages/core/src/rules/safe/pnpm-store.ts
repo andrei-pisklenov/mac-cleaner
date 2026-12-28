@@ -1,8 +1,8 @@
-import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 
 import { formatBytes } from '../../measure/size.ts';
 import { tildify } from '../../paths.ts';
+import { readdir } from '../../reads.ts';
 import type { ProcessInfo } from '../../system/probe.ts';
 import { blockWhileRunning, measureFor, perScan, toolReportedFolder } from '../helpers.ts';
 import { pnpmCandidates } from '../shared/tool-paths.ts';

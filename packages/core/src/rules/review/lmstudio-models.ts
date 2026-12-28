@@ -1,6 +1,6 @@
-import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 
+import { readdir } from '../../reads.ts';
 import { blockWhileAppRunning, blockWhileRunning, executableNamed, isRealFolder, plural } from '../helpers.ts';
 import { EVIDENCE } from '../sources.ts';
 import type { Rule } from '../types.ts';

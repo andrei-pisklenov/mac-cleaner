@@ -548,8 +548,9 @@ details.card summary { cursor: pointer; font-weight: 600; }
 .large-row { grid-template-columns: 30px minmax(0, 1fr); }
 .large-row:disabled { opacity: 1; color: inherit; }
 .large-bar { height: 4px; margin: 4px 0 2px; width: 100%; max-width: 320px; }
+.large-skipped { padding: 0 24px; }
 .large-trail { padding: 14px 24px 4px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px; font-size: 13px; }
-.large-progress { flex-direction: row; align-items: center; gap: 12px; padding-top: 8px; padding-bottom: 8px; }
+.large-progress { flex-flow: row wrap; align-items: center; gap: 12px; padding-top: 8px; padding-bottom: 8px; }
 .scan-outcome { padding-top: 8px; padding-bottom: 0; }
 .large-progress .bar { flex: 1 1 auto; max-width: 320px; }
 .bar.indeterminate > div { width: 30%; animation: slide 1.2s ease-in-out infinite; }

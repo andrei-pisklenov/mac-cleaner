@@ -56,6 +56,7 @@ time of the feature's first commit; new specs get the time `/speckit-specify` ru
 | [Never a link in Mac Cleaner's own data folders](../specs/20261221-122204-data-files-no-links/spec.md): every data file is reached by identity from the home folder and never written or read through a link; a smoke fixture home is checked by device and inode | Implemented |
 | [Docker's space, explained](../specs/20261223-160139-docker-space-explained/spec.md): Docker Desktop's disk as a report-only item, also while Docker is closed, in no total; Remove app leaves it unticked and says what it holds | Implemented |
 | [Cleanup commands for Docker and Ollama](../specs/20261228-145953-cleanup-commands/spec.md): every Terminal command that cleans them, each with what it deletes, ready to copy and never run by the app | Implemented |
+| [Home, one map of the disk](../specs/20261228-144920-home-disk-map/spec.md): scans skip a folder macOS does not answer for and stop at once; the map of the whole disk replaces the Overview | In progress: story 1 (stuck folders) implemented |
 
 Not built yet, each a candidate for its own spec:
 
@@ -108,7 +109,7 @@ mac-cleaner/
 └── docs/                  # this document, the rules and their evidence, the command line
 ```
 
-- **Main process** owns all file access and the programs the app starts: the system probe
+- **Main process** owns file access outside a scan, all changes and most programs the app starts: the system probe
   (`packages/core/src/system/probe.ts`: `ps`, `lsof`, `mdfind`, `mdls`, `plutil`, `tmutil`,
   `hdiutil`, `sw_vers`, and `lsregister` for the installed apps), the developer tools the rules
   query and removal runs (`docker`, `pnpm`, `uv`, `xcode-select` and `simctl`, `brew`), and
@@ -121,8 +122,17 @@ mac-cleaner/
   validation. The window names items by ID; only Remove app names the ticked data folders by their
   `~` path, which main matches against a fresh look at that app. Main never uses a value from the
   window as a path.
-- **Scan** runs asynchronously in the main process, with progress and cancel; the folders a rule
-  found are measured in utility processes (see the scanner's plan).
+- **Scan process** (`packages/core/src/scan-process/`): every scan, Large folders walk and the rules'
+  re-check before a removal run in a process of their own (a utility process in the app, a Node fork
+  in the command line). macOS can hold up a read for ever, and such a read keeps a file thread of its
+  process: four of them would stop the main process and keep it from quitting. In the scan process
+  every read goes through `packages/core/src/reads.ts`, which names a folder waited for after 5
+  seconds and skips it after 20; a rule that met a skipped folder offers nothing. Stop ends the
+  process at once. The folders a rule found are measured in further processes, which in the app only
+  the main process can start, so it passes their messages on.
+- **Known limit**: the last checks of each item right before it moves (its place, size and open files)
+  still run in the main process, as do restores, purges and the Trash size. A folder that stops
+  answering at that moment can hold one of them up.
 - **Purge** deletes each stored entry in a deleting process of its own (a utility process in the
   app, a Node fork in the command line), which walks the entry with `process.chdir` and confirms
   every folder by device and inode, so it never follows a link

@@ -1,6 +1,6 @@
 // The folders apps are installed in, and the apps in them.
-import { lstat, readdir } from 'node:fs/promises';
 import path from 'node:path';
+import { lstat, readdir } from '../reads.ts';
 
 /** /Applications and ~/Applications: where the inventory, app removal and the rules look for apps. */
 export function defaultAppFolders(home: string): string[] {

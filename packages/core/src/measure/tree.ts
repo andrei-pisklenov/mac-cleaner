@@ -2,15 +2,15 @@
 // Read only, like measure() in measure.ts (lstat and readdir, never a file opened, links never
 // followed, never another disk), but it keeps a size per folder for the first few levels and it
 // respects the deny-list (walkAccess): protected trees are not entered, and Photos or Music
-// libraries and .git folders are sized without their contents being listed.
-import { lstat, readdir } from 'node:fs';
-import { lstat as lstatAsync } from 'node:fs/promises';
+// libraries and .git folders are sized without their contents being listed. A folder macOS does not
+// answer for (reads.ts) counts as unreadable, and the walk goes on.
 import type { Stats } from 'node:fs';
 import path from 'node:path';
 
 import { HOME_TREE_DEPTH, nameMayBeDenied, SYNCED_TOP, walkAccess } from '../deny.ts';
 import { isStrictlyInside } from '../paths.ts';
-import { birthTimeMs } from './measure.ts';
+import { lstatFast, readdirFast } from '../reads.ts';
+import { birthTimeMs, rootStatsOf } from './measure.ts';
 import { allocatedBytes } from './size.ts';
 
 /**
@@ -166,7 +166,7 @@ export async function measureTree(root: string, options: TreeOptions): Promise<F
     throw new Error('Only folders in the home folder are measured');
   }
   signal?.throwIfAborted();
-  const rootStats = await lstatAsync(root);
+  const rootStats = await rootStatsOf(root);
   if (rootStats.isSymbolicLink() || !rootStats.isDirectory()) {
     throw new Error('Not a folder');
   }
@@ -278,7 +278,7 @@ export async function measureTree(root: string, options: TreeOptions): Promise<F
         }
         active += 1;
         if ('dir' in job) {
-          readdir(job.dir, (error, names) => {
+          readdirFast(job.dir, (error, names) => {
             active -= 1;
             if (error === null) {
               const prefix = job.dir.endsWith('/') ? job.dir : `${job.dir}/`;
@@ -291,7 +291,7 @@ export async function measureTree(root: string, options: TreeOptions): Promise<F
             pump();
           });
         } else {
-          lstat(job.entry, (error, stats) => {
+          lstatFast(job.entry, (error, stats) => {
             active -= 1;
             if (error === null) {
               account(job, stats);

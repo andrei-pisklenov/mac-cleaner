@@ -92,7 +92,7 @@ export async function recheckCommand(
     finding,
     rule,
     tool,
-    candidates: locate(ctx.home),
+    candidates: await locate(ctx.home),
     args: rule.action.args,
     pinned,
   };

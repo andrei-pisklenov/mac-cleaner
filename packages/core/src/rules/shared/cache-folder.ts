@@ -1,7 +1,7 @@
-import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 
 import { formatNumber } from '../../format.ts';
+import { readdir } from '../../reads.ts';
 import type { ProcessInfo } from '../../system/probe.ts';
 import { blockWhileRunning, folderState, perScan } from '../helpers.ts';
 
