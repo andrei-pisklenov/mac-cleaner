@@ -1,6 +1,6 @@
 {
   "name": "mac-cleaner",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "description": "Find what you no longer need on your Mac, see why it can go, and remove only what you choose.",
   "license": "MIT",
