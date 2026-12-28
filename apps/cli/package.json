@@ -1,6 +1,6 @@
 {
   "name": "@mac-cleaner/cli",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "description": "Mac Cleaner on the command line: scan, summary, removal plans with a confirmation code.",
   "license": "MIT",
